@@ -663,3 +663,11 @@ change results, compared on BBOB before and after (`tests/statistical.py`):
   with `Population.n_finite`, which counts every f but +inf. The parents are now the leading
   ranked points with f < +inf (#191). Only runs whose objective returns +inf or NaN change; the
   golden trajectories are bit-identical.
+* `ask()`, `step()` and `mutate()` after the optimizer had stopped ran another generation, which
+  could exceed the budget (#204). A stopped optimizer now keeps its state: `step()` returns `False`
+  and `mutate()` does nothing, both without evaluating, and `ask()` raises `RuntimeError` that
+  names the stop and the limit to raise ("the optimizer has stopped (budget); raise
+  p.settings.budget to continue"). Raising `p.settings.budget` or `max_generations`, or lowering
+  `target`, continues the run from that state with `step()`, `ask()` or `run()`. After a stop by a
+  restart criterion with `restart_strategy=STOP`, setting `p.settings.modules.restart_strategy` to
+  `RESTART` continues with a restart. `run()` and `fmin` are unchanged.

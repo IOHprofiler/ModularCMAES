@@ -62,12 +62,15 @@ struct ModularCMAES
     void adapt() const;
 
     //! Sample and evaluate a generation, up to selection (after a restart, when one is due); when
-    //! the optimizer stops, evaluate the final center of mass instead. With a gradient, every new
-    //! population gets a gradient point (inject_gradient), with the gradient at center_of_mass()
+    //! the optimizer stops, evaluate the final center of mass instead; once it has stopped
+    //! (break_conditions), nothing (#204). With a gradient, every new population gets a gradient
+    //! point (inject_gradient), with the gradient at center_of_mass()
     void mutate(FunctionType &objective, const GradientType &gradient = {});
 
     //! One generation (when the optimizer stops: the evaluation of the final center of mass);
-    //! returns false when a break condition holds. With a gradient, as mutate()
+    //! returns false when a break condition holds. Once the optimizer has stopped
+    //! (break_conditions), it evaluates nothing and returns false (#204). With a gradient, as
+    //! mutate()
     bool step(FunctionType &objective, const GradientType &gradient = {});
 
     //! Run generations while no break condition holds (checked before each generation). With a
@@ -76,8 +79,10 @@ struct ModularCMAES
 
     /**
      * Whether the optimizer has stopped: a stop condition holds (stop_conditions()) and the run's
-     * final center of mass has been evaluated. False again when the stop conditions no longer
-     * hold (the budget was raised): the run continues.
+     * final center of mass has been evaluated. The state is kept as it was at the stop: step()
+     * and mutate() evaluate nothing, ask() throws std::runtime_error (#204). False again when the
+     * stop conditions no longer hold (the budget, target or max_generations of p->settings was
+     * changed): the run continues from that state.
      */
     bool break_conditions() const;
 
@@ -100,7 +105,8 @@ struct ModularCMAES
     /**
      * The points to evaluate next, the columns of a d x k matrix (k >= 1, in the space of the
      * objective). Starts a generation when none is in progress. Until tell(), it returns the same
-     * points. The view is valid until the next tell().
+     * points. The view is valid until the next tell(). Throws std::runtime_error once the optimizer
+     * has stopped (break_conditions), naming the stop and the limit to raise (#204).
      */
     Eigen::Ref<const Matrix> ask();
 
@@ -224,6 +230,8 @@ struct ModularCMAES
     [[nodiscard]] StopFlags stop_flags() const;
     //! The names of the restart criteria that are met, and the stop flags that hold
     [[nodiscard]] std::vector<std::string> reasons(const StopFlags &flags) const;
+    //! Why the optimizer has stopped, and which limit to raise to continue (#204)
+    [[nodiscard]] std::string stopped_message(const StopFlags &flags) const;
 
     bool tell(Eigen::Ref<const Vector> f, const Eigen::Ref<const Matrix> *X);
     //! The values of the queued points: each request's values to its module (dispatch)

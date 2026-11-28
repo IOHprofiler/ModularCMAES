@@ -1409,7 +1409,10 @@ bool step_with(ModularCMAES &c,
         auto f = nb::cast<FunctionType>(objective);
         return c.step(f, gradient);
     }
-    // As ModularCMAES::step: a new population gets its gradient point before it is evaluated
+    // As ModularCMAES::step: a stopped optimizer evaluates nothing (#204), and a new population
+    // gets its gradient point before it is evaluated
+    if (c.break_conditions())
+        return false;
     do
     {
         c.ask();
@@ -1531,7 +1534,9 @@ void define_cmaes(nb::module_ &m)
             "optimizer stops (stop_conditions()), it evaluates the final center of mass instead "
             "of a generation, and select(), recombine() and adapt() then do nothing: the 1.x "
             "loop `while not es.break_conditions(): es.mutate(f); es.select(); ...` ends as "
-            "run() does.\n\n"
+            "run() does. Once the optimizer has stopped (break_conditions()), mutate() evaluates "
+            "nothing, and the steps after it do nothing, until the limit that stopped it is "
+            "raised (see step()).\n\n"
             "Parameters\n"
             "----------\n"
             "objective : callable\n"
@@ -1567,10 +1572,11 @@ void define_cmaes(nb::module_ &m)
              nb::arg("gradient") = nb::none(),
              "Run one generation (with a restart first, when one is due).\n\n"
              "When the optimizer stops (stop_conditions()), the call evaluates the final center "
-             "of mass instead, one evaluation, and returns False. step() does not check "
-             "break_conditions() first: called after the optimizer has stopped, it runs another "
-             "generation, which can exceed the budget (run() checks before every "
-             "generation).\n\n"
+             "of mass instead, one evaluation, and returns False. Once the optimizer has stopped "
+             "(break_conditions()), step() evaluates nothing and returns False; the state is kept "
+             "as it was at the stop. Raising the limit that stopped it (p.settings.budget, "
+             "p.settings.max_generations, or a lower p.settings.target) continues the run from "
+             "that state, with step(), ask() or run(); the budget is never exceeded.\n\n"
              "Parameters\n"
              "----------\n"
              "objective : callable\n"
@@ -1647,13 +1653,20 @@ void define_cmaes(nb::module_ &m)
              "first and, with repelling restarts, then for the points of the hill-valley tests, "
              "one at a time; when the optimizer stops (stop_conditions()), the last ask() "
              "returns it, and break_conditions() holds after its tell().\n\n"
-             "ask() does not check break_conditions(): after the optimizer has stopped, it starts "
-             "another generation.\n\n"
+             "Once the optimizer has stopped (break_conditions()), ask() raises RuntimeError. "
+             "Raising the limit that stopped it (p.settings.budget, p.settings.max_generations, "
+             "or a lower p.settings.target) continues the run from the state of the stop.\n\n"
              "Returns\n"
              "-------\n"
              "numpy.ndarray\n"
              "    (k, d), in the space of the objective; a copy, so changing it does not change "
-             "the optimizer (give changed points to tell(f, X)).")
+             "the optimizer (give changed points to tell(f, X)).\n\n"
+             "Raises\n"
+             "------\n"
+             "RuntimeError\n"
+             "    The optimizer has stopped (break_conditions()); the message names the stop "
+             "and the limit to raise, e.g. \"the optimizer has stopped (budget); raise "
+             "p.settings.budget to continue\".")
         .def("tell",
              &tell,
              nb::sig("def tell(self, f: numpy.typing.ArrayLike, X: numpy.typing.ArrayLike | None "
@@ -1738,8 +1751,13 @@ void define_cmaes(nb::module_ &m)
              "Whether the optimizer has stopped; meaningful between generations (after tell() "
              "returned True).\n\n"
              "True when stop_conditions() hold and the final center of mass has been evaluated "
-             "(the last ask() and tell(), or step()). False again when the stop conditions no "
-             "longer hold, after the budget was raised: the run continues.")
+             "(the last ask() and tell(), or step()). While it holds, step() and mutate() "
+             "evaluate nothing and ask() raises RuntimeError: the state stays as it was at the "
+             "stop. False again when the stop conditions no longer hold, after "
+             "p.settings.budget or p.settings.max_generations was raised or p.settings.target "
+             "lowered: the run continues from that state. After a stop by a restart criterion "
+             "with restart_strategy STOP, setting p.settings.modules.restart_strategy to "
+             "RESTART continues with a restart.")
         .def("stop_conditions",
              &ModularCMAES::stop_conditions,
              "Whether the optimizer should stop: then the next ask() (or step()) evaluates the "

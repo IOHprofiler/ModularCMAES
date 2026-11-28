@@ -362,14 +362,17 @@ class TestBudget(unittest.TestCase):
             self.assertEqual(es.p.stats.evaluations, used)
 
     def test_a_restart_past_the_budget_keeps_the_one_plus_one(self):
-        # ask-tell that ignores break_conditions: the first generation after a restart was capped
-        # to at least 2 points, which turned lambda = 1 into 2
-        es = ModularCMAES(Settings(3, lambda0=1, budget=30, seed=1))
+        # The first generation after a restart was capped to at least 2 points, which turned
+        # lambda = 1 into 2. A stopped optimizer no longer runs (#204): the restart is past the
+        # budget when the budget is lowered while the restart's center of mass is evaluated
+        es = ModularCMAES(Settings(3, lambda0=1, budget=1000, seed=1))
         es.p.criteria.items.append(RestartEvery(5))
-        while es.p.stats.evaluations < 80:
+        while not es.p.stats.centers:
             X = es.ask()
+            if not es.accepts_gradient:  # the center of mass of the run that ends
+                es.p.settings.budget = es.p.stats.evaluations + 2
             es.tell([sphere(x) for x in X])
-        self.assertGreater(len(es.p.stats.centers), 1)
+        self.assertEqual(es.p.stats.t_run, 0)  # the restart is done
         self.assertEqual((es.p.lamb, es.p.mu), (1, 1))
 
 

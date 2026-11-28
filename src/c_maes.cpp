@@ -37,6 +37,13 @@ void ModularCMAES::require_no_generation(const char *step) const
 
 void ModularCMAES::mutate(FunctionType &objective, const GradientType &gradient)
 {
+    // A stopped optimizer evaluates nothing (#204): the steps after do nothing either, until the
+    // limit that stopped it is raised
+    if (break_conditions())
+    {
+        steps_skipped = true;
+        return;
+    }
     // Up to selection: a new generation, or the one that ask() started. The rest is the user's:
     // select(), recombine() and adapt() act on the state, and the next mutate() or ask() starts a
     // new generation, as in 1.x
@@ -65,6 +72,10 @@ void ModularCMAES::mutate(FunctionType &objective, const GradientType &gradient)
 
 bool ModularCMAES::step(FunctionType &objective, const GradientType &gradient)
 {
+    // A stopped optimizer evaluates nothing (#204); raising the limit that stopped it continues
+    // the run from the same state
+    if (break_conditions())
+        return false;
     ask();
     do
     {
@@ -136,6 +147,29 @@ ModularCMAES::StopFlags ModularCMAES::stop_flags() const
 bool ModularCMAES::stop_conditions() const { return stop_flags().any(); }
 
 bool ModularCMAES::break_conditions() const { return ended && stop_conditions(); }
+
+std::string ModularCMAES::stopped_message(const StopFlags &flags) const
+{
+    // Which limit stopped the run, and how to lift it (#204). The settings are those of p, which
+    // can be changed between generations
+    std::string why;
+    for (const auto &name : reasons(flags))
+        why += (why.empty() ? "" : ", ") + name;
+    std::vector<std::string> how;
+    if (flags.budget)
+        how.emplace_back("raise p.settings.budget");
+    if (flags.target)
+        how.emplace_back("lower p.settings.target (or set it to None)");
+    if (flags.generations)
+        how.emplace_back("raise p.settings.max_generations");
+    if (flags.criteria)
+        how.emplace_back("set p.settings.modules.restart_strategy to RESTART (the next generation "
+                         "then restarts)");
+    std::string advice;
+    for (size_t i = 0; i < how.size(); ++i)
+        advice += (i == 0 ? "" : (i + 1 == how.size() ? " and " : ", ")) + how[i];
+    return "the optimizer has stopped (" + why + "); " + advice + " to continue";
+}
 
 std::vector<std::string> ModularCMAES::reasons(const StopFlags &flags) const
 {
@@ -257,6 +291,10 @@ bool ModularCMAES::advance(const bool stop_before_selection)
             const auto flags = stop_flags();
             if (!flags.any())
                 ended = false; // the stop no longer holds (the budget was raised): continue
+            else if (ended)
+                // The optimizer has stopped (break_conditions): no generation, no evaluation
+                // (#204). step() and mutate() check this first; ask() raises it
+                throw std::runtime_error(stopped_message(flags));
             if (flags.any() && !ended)
             {
                 end_reasons = reasons(flags);
@@ -276,8 +314,8 @@ bool ModularCMAES::advance(const bool stop_before_selection)
         }
 
         case Step::END:
-            // The final center of mass has its value: the optimizer has stopped. A later ask()
-            // (ignoring break_conditions) continues with generations, as before the end
+            // The final center of mass has its value: the optimizer has stopped. It continues,
+            // from this state, once the limit that stopped it is raised (#204)
             ended = true;
             next = Step::BEGIN;
             return true;

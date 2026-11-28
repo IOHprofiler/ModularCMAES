@@ -560,12 +560,19 @@ class TestTpaAndThreshold(unittest.TestCase):
         tc = c_maes.mutation.ThresholdConvergence()
         self.assertEqual(tc.threshold(2.0, 100, 150), 0.0)
         self.assertAlmostEqual(tc.threshold(2.0, 100, 0), tc.init_threshold * 2.0)
+        # A stopped optimizer no longer runs past the budget (#204); a run is past it when the
+        # budget is lowered while the center of mass of a restart is evaluated
         es = c_maes.ModularCMAES(c_maes.settings_from_dict(
-            3, threshold_convergence=True, seed=1, verbose=False, budget=50))
-        for _ in range(20):  # ask-tell keeps going past the budget
+            3, threshold_convergence=True, seed=1, verbose=False, budget=500))
+        for _ in range(3):
             X = es.ask()
             es.tell(np.array([sphere(x) for x in X]))
-        self.assertGreater(es.p.stats.evaluations, 50)
+        restart_next_generation(es)
+        X = es.ask()  # the center of mass of the run that ends
+        self.assertEqual(len(X), 1)
+        es.p.settings.budget = 10
+        es.tell(np.array([sphere(x) for x in X]))
+        self.assertGreater(es.p.stats.evaluations, 10)
         self.assertEqual(es.p.mutation.generation_threshold, 0.0)
         self.assertTrue(np.all(np.isfinite(es.ask())))
 

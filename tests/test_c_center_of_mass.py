@@ -200,10 +200,11 @@ class TestTheDrivers(unittest.TestCase):
         self.assertEqual(len(es.p.stats.centers), 2)
         self.assertTrue(es.break_conditions())
 
-    def test_asking_after_the_end_continues_with_generations(self):
-        # ask-tell that ignores break_conditions: generations, not the center again
+    def test_asking_after_a_raised_budget_continues_with_generations(self):
+        # Generations, not the center again
         es = ModularCMAES(Settings(4, lambda0=8, budget=25, seed=1))
         es.run(sphere)
+        es.p.settings.budget = 50
         X = es.ask()
         self.assertEqual(len(X), 8)
         es.tell([sphere(x) for x in X])
@@ -214,6 +215,115 @@ class TestTheDrivers(unittest.TestCase):
         self.assertTrue(np.isnan(center.std))
         self.assertEqual(center.reasons, [])
         self.assertEqual(center.y, np.inf)
+
+
+class TestAStoppedRun(unittest.TestCase):
+    """#204: a stopped optimizer evaluates nothing, and continues from the state of the stop when
+    the limit that stopped it is raised"""
+
+    @staticmethod
+    def stopped(**kwargs):
+        settings = dict(lambda0=8, budget=25, seed=1)
+        settings.update(kwargs)
+        es = ModularCMAES(Settings(4, **settings))
+        es.run(sphere)
+        assert es.break_conditions()
+        return es
+
+    def test_nothing_is_evaluated_while_stopped(self):
+        es = self.stopped()
+        state = es.__getstate__()
+        calls = []
+
+        def counted(x):
+            calls.append(1)
+            return sphere(x)
+
+        self.assertFalse(es.step(counted))
+        self.assertFalse(es.step(lambda X: [counted(x) for x in X], vectorized=True))
+        es.run(counted)
+        with self.assertRaisesRegex(RuntimeError, r"stopped \(budget\); raise p.settings.budget"):
+            es.ask()
+        with self.assertRaises(RuntimeError):
+            es.tell([1.0])
+        self.assertTrue(es.break_conditions())
+        self.assertEqual(es.__getstate__(), state)
+        # The steps of 1.x: mutate() evaluates nothing, and the steps after it do nothing
+        m, t = es.p.adaptation.m.copy(), es.p.stats.t
+        es.mutate(counted)
+        es.select()
+        es.recombine()
+        es.adapt()
+        np.testing.assert_array_equal(es.p.adaptation.m, m)
+        self.assertEqual((es.p.stats.t, es.p.stats.evaluations), (t, 25))
+        self.assertEqual(calls, [])
+
+    def test_ask_names_the_stop_and_the_limit(self):
+        for kwargs, message in (
+            (dict(), r"\(budget\); raise p.settings.budget to continue"),
+            (dict(budget=10_000, target=1.0), r"\(target\); lower p.settings.target"),
+            (dict(budget=10_000, max_generations=2), r"\(max_generations\); raise "
+             r"p.settings.max_generations"),
+        ):
+            es = self.stopped(**kwargs)
+            with self.assertRaisesRegex(RuntimeError, message):
+                es.ask()
+
+    def test_a_raised_budget_continues_from_the_same_state(self):
+        # step(), ask-tell and run() go on from the state of the stop, alike, to the new budget
+        def ask_tell(es):
+            while True:
+                X = es.ask()
+                if es.tell([sphere(x) for x in X]):
+                    return not es.break_conditions()
+
+        results = []
+        for driver in ("step", "asktell", "run"):
+            es = self.stopped()
+            es.p.settings.budget += 40
+            if driver == "run":
+                es.run(sphere)
+            else:
+                while (es.step(sphere) if driver == "step" else ask_tell(es)):
+                    pass
+            self.assertTrue(es.break_conditions())
+            self.assertLessEqual(es.p.stats.evaluations, 65)
+            results.append(es.__getstate__())
+        self.assertEqual(results[0], results[1])
+        self.assertEqual(results[0], results[2])
+        # The first generation after the stop is the one the stopped optimizer would have run
+        a, b = self.stopped(), self.stopped()
+        a.p.settings.budget = b.p.settings.budget = 60
+        X = a.ask()
+        np.testing.assert_array_equal(X, ModularCMAES(b.p).ask())
+
+    def test_a_lower_target_and_more_generations_continue(self):
+        es = self.stopped(budget=10_000, target=1.0)
+        es.p.settings.target = 1e-3
+        es.run(sphere)
+        self.assertLessEqual(es.p.stats.global_best.y, 1e-3)
+        es = self.stopped(budget=10_000, max_generations=2)
+        es.p.settings.max_generations = 5
+        es.run(sphere)
+        self.assertEqual(es.p.stats.t, 5)
+        self.assertEqual(len(es.p.stats.centers), 2)
+
+    def test_a_stop_by_a_criterion_continues_with_a_restart(self):
+        # restart_strategy STOP: switching it to RESTART continues the optimizer with a restart
+        modules = c_maes.Modules()
+        modules.restart_strategy = c_maes.options.RestartStrategy.STOP
+        es = ModularCMAES(Settings(2, modules, budget=10_000, seed=1))
+        es.p.criteria.items.append(RestartEvery(5))
+        es.run(sphere)
+        self.assertEqual(es.p.stats.t, 5)
+        with self.assertRaisesRegex(RuntimeError, r"\(RestartEvery\); set "
+                                    r"p.settings.modules.restart_strategy to RESTART"):
+            es.ask()
+        es.p.settings.modules.restart_strategy = c_maes.options.RestartStrategy.RESTART
+        self.assertFalse(es.break_conditions())
+        self.assertTrue(es.step(sphere))
+        self.assertEqual(len(es.p.stats.centers), 2)  # the center of the restart
+        self.assertEqual(es.p.stats.t_run, 1)
 
 
 if __name__ == "__main__":

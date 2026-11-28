@@ -247,8 +247,8 @@ void Parameters::fit_lambda_to_budget()
     const size_t remaining = settings.budget > used ? settings.budget - used : 0;
     if (lambda <= remaining)
         return;
-    // Never more than lambda: past the budget (ask-tell that ignores break_conditions), a (1+1)-ES
-    // stays one (#114)
+    // Never more than lambda: past the budget (lowered during the restart; a stopped optimizer
+    // does not run, #204), a (1+1)-ES stays one (#114)
     size_t capped = std::min(lambda, std::max(min_lambda_after_restart, remaining));
     if (settings.modules.mirrored == parameters::Mirror::PAIRWISE)
         capped -= capped % 2;

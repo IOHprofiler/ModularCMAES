@@ -29,7 +29,7 @@ flowchart TD
 | `restart_strategy` | when a criterion holds |
 |---|---|
 | `NONE` | nothing happens; the run continues until the budget is used (default). Only `UnableToAdapt`, a matrix that cannot be updated, restarts it, with the same λ |
-| `STOP` | the run ends, and the optimizer stops (`stop_conditions()`, then `break_conditions()`) |
+| `STOP` | the run ends, and the optimizer stops (`stop_conditions()`, then `break_conditions()`). Setting `es.p.settings.modules.restart_strategy` to `RESTART` afterwards continues it with a restart |
 | `RESTART` | restart with the same λ |
 | `IPOP` | restart with λ doubled, up to 2⁹ λ₀ (Auger & Hansen 2005) |
 | `BIPOP` | alternate between a regime of large populations (doubling, up to 2⁹ λ₀ as IPOP) and one of small populations with a random size between λ₀ and the latest large one: each restart uses the regime that has used fewer evaluations so far (Hansen 2009; the population sizes as pycma's `fmin`) |

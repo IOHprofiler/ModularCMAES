@@ -29,7 +29,9 @@ print(es.p.stats.global_best.y)
 in the same order, and returns `True` when it completed a generation, or evaluated the final
 center of mass. Check the break conditions after it returned `True`. When the optimizer should
 stop (`es.stop_conditions()`), one more `ask()` returns the run's center of mass, a single point;
-`break_conditions()` holds after its `tell()`. The loop below handles that without a special case:
+`break_conditions()` holds after its `tell()`; a later `ask()` raises `RuntimeError` until the
+limit that stopped the run is raised (see [stopping](bounds-restarts-stopping.md#stopping)). The
+loop below handles that without a special case:
 
 ```python
 def sphere(x):
