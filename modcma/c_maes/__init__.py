@@ -80,7 +80,7 @@ _use_scipy_lapack()
 #: `get_all_module_options` and `get_configspace` leave them out
 _DEPRECATED_MODULES = frozenset({"repelling_restart"})
 
-_PACKAGE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_PACKAGE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + os.sep
 
 
 def _warn_deprecated(message: str) -> None:
