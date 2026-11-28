@@ -149,7 +149,9 @@ avoids spending restarts on optima that are already known.
 
 * `repelling_type`: `NONE` (default), `COVERAGE` (the size of the taboo regions follows the
   fraction of the space covered) or `ADAPTIVE` (the size adapts to the rate of rejected samples;
-  experimental, see below).
+  experimental, see below). It replaces the bool `repelling_restart` of 1.2.0, which still works
+  with a `DeprecationWarning`: `True` sets `COVERAGE`, the repelling of 1.2.0 (with a coverage of
+  2 instead of 20, and the radius below), `False` sets `NONE`.
 * `repelling_metric`: the distance to a taboo point: `CURRENT` (default: in the metric of the
   current covariance matrix, the Mahalanobis distance of the paper's Eq. (8), as in the releases
   1.0.8 to 1.2), `EUCLIDEAN` (the default of the development branch from July 2026 to #158, in no

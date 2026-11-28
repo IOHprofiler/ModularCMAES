@@ -60,6 +60,29 @@ class TestDeprecatedNames(unittest.TestCase):
         s = selection.Strategy(c_maes.Modules())
         self.assertIsInstance(self.assert_warns_here(lambda: s.elitsm), selection.NoElitism)
 
+    def test_repelling_restart(self):
+        # 1.2.0's bool (#195): True is COVERAGE, the coverage-based repelling of 1.2.0, False NONE
+        modules = c_maes.Modules()
+        self.assertFalse(self.assert_warns_here(lambda: modules.repelling_restart))
+        self.assert_warns_here(lambda: setattr(modules, "repelling_restart", True))
+        self.assertEqual(modules.repelling_type, options.RepellingType.COVERAGE)
+        modules.repelling_type = options.RepellingType.ADAPTIVE
+        self.assertTrue(self.assert_warns_here(lambda: modules.repelling_restart))
+        self.assert_warns_here(lambda: setattr(modules, "repelling_restart", False))
+        self.assertEqual(modules.repelling_type, options.RepellingType.NONE)
+        for value, expected in ((True, "COVERAGE"), (False, "NONE")):
+            settings = self.assert_warns_here(
+                lambda: c_maes.settings_from_dict(3, repelling_restart=value))
+            self.assertEqual(settings.modules.repelling_type.name, expected)
+            es = self.assert_warns_here(lambda: c_maes.fmin(
+                lambda x: float(np.sum(x**2)), np.ones(2), 0.5, 50, repelling_restart=value)[3])
+            self.assertEqual(es.p.settings.modules.repelling_type.name, expected)
+        with self.assertRaises(TypeError):
+            c_maes.settings_from_dict(3, repelling_restart="COVERAGE")
+        # Not a module of its own: not in the options, the configuration space or the docs tables
+        self.assertNotIn("repelling_restart", c_maes.get_all_module_options())
+        self.assertNotIn("repelling_restart", list(c_maes.get_configspace(3).keys()))
+
     def test_warnings_as_errors(self):
         with warnings.catch_warnings():
             warnings.simplefilter("error", DeprecationWarning)

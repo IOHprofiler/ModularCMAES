@@ -15,11 +15,13 @@ argument names in the same order, the same arguments optional). Additions are al
 difference that is accepted goes into ``ACCEPTED``, with the reason; ``tests/test_c_api_dump.py``
 runs the comparison.
 
-The reference, ``tests/data/api/pybind11.json``, is the pybind11 API of commit 41f7544
-(2026-11-23, T1.1; rewritten in the current format by bedd9e3, with the same names and
-arguments). That is 46 commits after the release of 1.2.0, not the API of the release: what
-changed between the two is not in it (``Modules.repelling_restart``, #195; the constructors of
-``SequentialSelection`` and ``Weights``; ``SequentialSelection.break_conditions``).
+The reference, ``tests/data/api/pybind11.json``, is the API of the release 1.2.0 (pybind11): the
+dump of the wheel ``modcma-1.2.0-cp312-cp312-macosx_11_0_arm64.whl`` from PyPI, sha256
+e7f85932318ef4f183eb6ddfd759c3d5dd9f688931356ec8e791b04e6a22996a, installed with ``pip`` in a
+separate Python 3.12 environment and dumped with this script (#195). Until #195 it was the API of commit 41f7544 (T1.1), 46 commits after the
+release, which missed the changes between the two (``Modules.repelling_restart``; the
+constructors of ``SequentialSelection`` and ``Weights``; ``SequentialSelection.break_conditions``)
+and held names that were never released.
 """
 
 import argparse
@@ -49,11 +51,10 @@ ACCEPTED = {
     "became read-only: cmaescpp.matrix_adaptation.NaturalGradientAdaptation.G":
         "WP4: the xNES update uses the low-rank factor of G (gradient_samples, gradient_weights, "
         "gradient_shift); the property computes G from it",
-    # 2.0: the utils submodule is gone. set_seed, build_info and compute_ert are in the main namespace;
-    # modcma.c_maes.utils (Python) forwards them with a DeprecationWarning; the rest was removed
-    # or moved to the private _internal (tests only)
+    # 2.0: the utils submodule is gone. set_seed and compute_ert are in the main namespace (with
+    # build_info, which 1.2.0 did not have); modcma.c_maes.utils (Python) forwards them with a
+    # DeprecationWarning; the rest was removed or moved to the private _internal (tests only)
     "missing: cmaescpp.utils.set_seed": "now cmaescpp.set_seed; deprecated alias modcma.c_maes.utils",
-    "missing: cmaescpp.utils.build_info": "now cmaescpp.build_info; deprecated alias modcma.c_maes.utils",
     "missing: cmaescpp.utils.cdf": "removed (scipy.stats.norm.cdf)",
     "missing: cmaescpp.utils.ppf": "removed (scipy.stats.norm.ppf)",
     "missing: cmaescpp.utils.random_uniform": "removed: the global generator only seeds optimizers",
@@ -71,11 +72,16 @@ ACCEPTED = {
         "deprecated: still available through the module's __getattr__ (now selection.Elitism)",
     "missing: cmaescpp.selection.NoElitsm":
         "deprecated: still available through the module's __getattr__ (now selection.NoElitism)",
-    "overload not accepted: cmaescpp.mutation.SequentialSelection.__init__(mirror, seq_cuttoff_factor=1.0)":
-        "the keyword is seq_cutoff_factor; seq_cuttoff_factor= still works (a keyword-only "
-        "overload with a DeprecationWarning); positional calls are unchanged",
-    "overload not accepted: cmaescpp.mutation.NoSequentialSelection.__init__(mirror, seq_cuttoff_factor=1.0)":
-        "as SequentialSelection: the keyword is seq_cutoff_factor, the old one is deprecated",
+    # Internals: the sequential selection takes mu per call, the current mu (after a restart
+    # that changes lambda too); the keyword seq_cuttoff_factor= still works, with a
+    # DeprecationWarning. A positional second argument is now seq_cutoff_factor
+    "overload not accepted: cmaescpp.mutation.SequentialSelection.__init__(mirror, mu, seq_cuttoff_factor=1.0)":
+        "internal: mu moved to break_conditions; now SequentialSelection(mirror, "
+        "seq_cutoff_factor=1.0)",
+    "overload not accepted: cmaescpp.mutation.NoSequentialSelection.__init__(mirror, mu, seq_cuttoff_factor=1.0)":
+        "internal: as SequentialSelection",
+    "overload not accepted: cmaescpp.mutation.SequentialSelection.break_conditions(i, f, fopt, mirror)":
+        "internal: takes mu, the current number of parents, as its last argument",
     "missing: cmaescpp.mutation.Strategy.mutate":
         "internal: ModularCMAES.advance samples and queues the population (#84)",
     "missing: cmaescpp.repelling.hill_valley_test":
@@ -103,9 +109,9 @@ ACCEPTED = {
         "internal: lamb was not used",
     "overload not accepted: cmaescpp.mutation.Strategy.adapt(weights, dynamic, population, old_population, stats, lamb)":
         "internal: lamb was not used",
-    "overload not accepted: cmaescpp.parameters.Weights.__init__(Settings, expected_length_z)":
-        "internal: the argument is named settings (it was named after its type; this signature "
-        "is not in 1.2.0, whose Weights took dimension, mu0, lambda0, modules)",
+    "overload not accepted: cmaescpp.parameters.Weights.__init__(dimension, mu0, lambda0, modules, expected_length_z)":
+        "internal: now Weights(settings, expected_length_z); the settings hold dim, mu0, lambda0 "
+        "and the modules (the argument named modules was a Settings in 1.2.0 too)",
 }
 # #136: derived from lb and ub, which recompute them; a value set directly was inconsistent with
 # the bounds (db is the width the bound corrections use, center the default x0)

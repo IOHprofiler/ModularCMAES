@@ -15,9 +15,6 @@ modcma is now the C++ implementation only. Upgrading from 1.x: see the
   `evaluate_bbob`, `modcma.utils`) raise an error that says where they went; importing from the
   modules `modcma.parameters`, `modcma.sampling` and `modcma.utils` raises `ModuleNotFoundError`.
 * `ioh` is no longer a dependency (only the Python implementation used it).
-* `Modules.repelling_restart` (1.2.0): replaced by `Modules.repelling_type` (Added); `True` is
-  `COVERAGE`, `False` is `NONE`. The old name raises a plain `AttributeError` (a `TypeError` in
-  `settings_from_dict`), without a pointer to the new one.
 * Internal helpers of repelling: `repelling.hill_valley_test`, `TabooPoint.shares_basin` and
   `Repelling.update_archive` (the optimizer runs the hill-valley tests itself, #84); and
   `mutation.Strategy.mutate`.
@@ -165,6 +162,13 @@ modcma is now the C++ implementation only. Upgrading from 1.x: see the
 * The misspelled names of 1.x (above); `modcma.c_maes.utils.set_seed`, `build_info` and
   `compute_ert` (use `modcma.set_seed`, ...); and `AdaptiveRepelling.target_rejection_rate` and
   `local_target_rejection_rate`, which never had an effect.
+* `Modules.repelling_restart`, the bool of 1.2.0, now `Modules.repelling_type` (Added): setting
+  `True` sets `COVERAGE`, the coverage-based repelling of 1.2.0, `False` sets `NONE`; the getter
+  returns whether `repelling_type` is not `NONE`. `settings_from_dict`, `settings_from_config`
+  and `fmin` accept it too. It was removed without an alias after 1.2.0, so it raised
+  `AttributeError` (a `TypeError` in `settings_from_dict`) (#195). `COVERAGE` differs from the
+  repelling of 1.2.0 in its coverage, `Repelling.coverage` = 2 (20 in 1.2.0; changed in d588cc1,
+  2026-04-30), and in its radius (#158, Fixed).
 
 ### Changed
 
@@ -192,8 +196,12 @@ modcma is now the C++ implementation only. Upgrading from 1.x: see the
     `mu0` now whenever `lambda0` is passed.
 * Requires Python ≥ 3.10 and numpy ≥ 2.0 (was Python ≥ 3.8).
 * The bindings use nanobind instead of pybind11; the Python API of `modcma.c_maes` is unchanged by
-  the port (checked against a dump of the pybind11 API before it, `tests/api_dump.py`). The dump
-  was taken after the release of 1.2.0, so it does not cover `Modules.repelling_restart` (Removed).
+  the port. `tests/api_dump.py` checks it against a dump of the 1.2.0 wheel from PyPI (#195; it
+  was a dump of a commit 46 after the release, which missed `Modules.repelling_restart`, see
+  Deprecated). Internals: `mutation.SequentialSelection(mirror, mu, seq_cuttoff_factor)` of 1.2.0
+  is `SequentialSelection(mirror, seq_cutoff_factor)` (a positional second argument is now the
+  factor), and `break_conditions` takes `mu`; `Weights(dimension, mu0, lambda0, modules,
+  expected_length_z)` is `Weights(settings, expected_length_z)`.
 * Much faster: an in-place population and allocation-free sampling, batched linear algebra, LAPACK
   and BLAS in high dimension, an exact low-rank update for `NATURAL_GRADIENT` (80× faster at
   d = 1000) and an O(1) stagnation criterion. A generation is 20–47× faster than pycma up to d = 10.

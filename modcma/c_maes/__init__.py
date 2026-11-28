@@ -1,3 +1,5 @@
+import os
+import sys
 import warnings
 from collections.abc import Callable, Mapping
 from enum import Enum
@@ -74,6 +76,24 @@ def _use_scipy_lapack() -> None:
 _use_scipy_lapack()
 
 
+#: Deprecated aliases among the attributes of `Modules` (#195): not modules of their own, so
+#: `get_all_module_options` and `get_configspace` leave them out
+_DEPRECATED_MODULES = frozenset({"repelling_restart"})
+
+_PACKAGE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _warn_deprecated(message: str) -> None:
+    """A DeprecationWarning that points at the caller of modcma: the first frame outside the
+    package (`set_module` is reached through `settings_from_dict`, `fmin`, `preset`, ...)."""
+    # stacklevel 2 is the frame that called this function
+    level, frame = 2, sys._getframe(1)
+    while frame is not None and os.path.abspath(frame.f_code.co_filename).startswith(_PACKAGE_DIR):
+        frame = frame.f_back
+        level += 1
+    warnings.warn(message, DeprecationWarning, stacklevel=level)
+
+
 def _get_module_options(name: str) -> tuple:
     default_value = getattr(Modules(), name)
     if isinstance(default_value, bool):
@@ -101,7 +121,7 @@ def get_all_module_options() -> dict:
     return {
         name: _get_module_options(name)
         for name in dir(Modules)
-        if not name.startswith("_")
+        if not name.startswith("_") and name not in _DEPRECATED_MODULES
     }
 
 
@@ -427,7 +447,22 @@ def set_module(modules: Modules, name: str, value: Union[str, bool, Enum]) -> bo
     -------
     bool
         True when `name` is a module and was set, False otherwise (nothing changes).
+
+    Notes
+    -----
+    The bool `repelling_restart` of 1.2.0 is deprecated (`DeprecationWarning`, #195): True sets
+    `repelling_type` to `COVERAGE`, the coverage-based repelling of 1.2.0, and False to `NONE`.
     """
+    if name == "repelling_restart":
+        if isinstance(value, (str, Enum)):
+            raise TypeError(f"repelling_restart takes a bool, got {value!r}; use repelling_type")
+        _warn_deprecated(
+            "repelling_restart is deprecated; use repelling_type (True: COVERAGE, False: NONE)"
+        )
+        modules.repelling_type = (
+            options.RepellingType.COVERAGE if value else options.RepellingType.NONE
+        )
+        return True
     if hasattr(modules, name):
         attr_class = type(getattr(modules, name))
         if issubclass(attr_class, Enum) and not isinstance(value, attr_class):

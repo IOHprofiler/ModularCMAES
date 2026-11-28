@@ -174,6 +174,17 @@ class Modules:
     def repelling_type(self, arg: modcma.c_maes.cmaescpp.options.RepellingType, /) -> None: ...
 
     @property
+    def repelling_restart(self) -> bool:
+        """
+        Deprecated (#195): the bool of 1.2.0, now repelling_type.
+
+        Setting True sets repelling_type to COVERAGE, the coverage-based taboo regions that 1.2.0's repelling restarts used (de Nobel et al. 2024); False sets NONE. The getter returns whether repelling_type is not NONE. Both warn (DeprecationWarning).
+        """
+
+    @repelling_restart.setter
+    def repelling_restart(self, arg: bool, /) -> None: ...
+
+    @property
     def repelling_metric(self) -> modcma.c_maes.cmaescpp.options.RepellingMetric:
         """
         options.RepellingMetric, default CURRENT: the distance between a sample and a taboo point of repelling restarts.

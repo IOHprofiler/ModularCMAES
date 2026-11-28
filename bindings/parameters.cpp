@@ -368,6 +368,23 @@ void define_parameters(nb::module_ &main)
                 "Restarts avoid the regions of the optima found by earlier runs (taboo "
                 "points). No effect without restarts (restart_strategy STOP, or NONE unless "
                 "UnableToAdapt holds). See modcma.c_maes.options.RepellingType.")
+        .def_prop_rw(
+            "repelling_restart",
+            [](const Modules &m) {
+                warn_deprecated("Modules.repelling_restart is deprecated; use "
+                                "Modules.repelling_type (True: COVERAGE, False: NONE)");
+                return m.repelling_type != RepellingType::NONE;
+            },
+            [](Modules &m, const bool on) {
+                warn_deprecated("Modules.repelling_restart is deprecated; use "
+                                "Modules.repelling_type (True: COVERAGE, False: NONE)");
+                m.repelling_type = on ? RepellingType::COVERAGE : RepellingType::NONE;
+            },
+            "Deprecated (#195): the bool of 1.2.0, now repelling_type.\n\n"
+            "Setting True sets repelling_type to COVERAGE, the coverage-based taboo regions "
+            "that 1.2.0's repelling restarts used (de Nobel et al. 2024); False sets NONE. The "
+            "getter returns whether repelling_type is not NONE. Both warn "
+            "(DeprecationWarning).")
         .def_rw("repelling_metric",
                 &Modules::repelling_metric,
                 "options.RepellingMetric, default CURRENT: the distance between a sample and a "
