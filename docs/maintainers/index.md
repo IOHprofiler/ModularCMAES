@@ -122,15 +122,22 @@ stateDiagram-v2
 
 Each "queue" waits for `tell()`. After UPDATE and after END, `advance()` returns `true`.
 
-| step | what happens | what it calls |
-|---|---|---|
-| **BEGIN** | When a stop condition holds (`stop_flags()`: the target, `max_generations`, a restart criterion with `restart_strategy` STOP, or a budget that does not fit the next generation and the final center of mass), the run ends and its center of mass is queued; next END. Otherwise the last population becomes `old_pop` (a swap of the buffers). When a restart criterion is met, the restart strategy gives the step size of the new run (IPOP and BIPOP also a new λ and μ), the run ends, and its center of mass is queued; next RESTART. Otherwise next SAMPLE. | `Parameters::begin_generation`, `restart::Strategy::update`, `Parameters::end_run` |
-| **END** | The center of mass has its value: `dispatch` passed it to `Parameters::tell_center_of_mass`, which records the run in `stats.centers`. The optimizer has stopped; `break_conditions()` now holds. | |
-| **RESTART** | The value of the center started the update of the repelling archive (`Repelling::begin_update`, which calls `on_restart`). While the archive has a query, its next hill-valley point is queued, one at a time: each depends on the value of the one before (`Repelling::answer`, which calls `on_shared_basin` and, after the last test, `on_update_end`). Then the new run starts. | `Repelling::has_query`, `query_point`; `Parameters::finish_restart`: `fit_lambda_to_budget`, `Sampler::reset`, `Weights::init`, new `pop` and `old_pop`, a new `mutation` (`mutation::get`), `Adaptation::restart` and `start_from` (C0), `center::Placement`, `Criteria::reset` (each criterion's `on_reset`) |
-| **SAMPLE** | `begin_population` starts the population: `pop.n` = λ, a new block of orthogonal samples (`Sampler::begin_generation`), the step sizes of the individuals (`pop.S`), the threshold of threshold convergence, `prepare_sampling` of repelling, then the hook `on_population_begin`. The first batch is sampled and queued: all λ individuals, or with sequential selection the individuals up to the first one after which the generation can stop. Then TPA's two points, when this generation has them. | `mutation::Strategy::begin_population`, `sample_batch_from`, `n_extra_points_due`, `extra_points` |
-| **POPULATION** | The next batch, until every individual has its value. Only sequential selection has more than one batch. | `mutation::Strategy::sample_batch_from` |
-| **SELECT** | Elitism appends the parents, the pool is sorted (with pairwise selection the winners of the mirrored pairs first) and cut to λ. The best solutions and the success of the generation go into `stats`. | `selection::Strategy::select` |
-| **UPDATE** | The new mean, then the evolution paths, the step size, the matrix and the restart criteria; `stats.t` increases. The generation is complete. | `Parameters::recombine`; `Parameters::adapt`: `Adaptation::adapt_evolution_paths`, `mutation::Strategy::adapt`, `Adaptation::adapt_matrix`, `Criteria::update` |
+* **BEGIN** checks the stop conditions. When the optimizer stops, or when a restart criterion is
+  met, the run ends and its center of mass is queued. Otherwise the generation goes on to SAMPLE.
+* **END**: the center of mass has its value, and the optimizer has stopped.
+* **RESTART** queues the hill-valley points of the repelling archive, one at a time, then starts the
+  new run (`Parameters::finish_restart`).
+* **SAMPLE** starts the population (`mutation::Strategy::begin_population`, with the hook
+  `on_population_begin`), and samples and queues its first batch, with TPA's two points.
+* **POPULATION** queues the next batches; only sequential selection has more than one.
+* **SELECT**: elitism, pairwise selection and the sort (`selection::Strategy::select`).
+* **UPDATE**: the mean, the evolution paths, the step size, the matrix and the restart criteria
+  (`Parameters::recombine`, `Parameters::adapt`).
+
+The values reach the modules through `tell()`, which calls `answer()` and then `advance()`.
+`answer()` counts the evaluations and passes the values of each queued request to its module
+(`dispatch()`, by the request's source). The calls and hooks of each step, the sources and the
+budget are on the page [The generation and ask–tell](generation.md).
 
 **Sampling a batch** (`mutation::Strategy::sample_batch`):
 
@@ -143,27 +150,6 @@ Each "queue" waits for `tell()`. After UPDATE and after END, `advance()` returns
 5. a point that RESAMPLE or the repelling archive rejects is sampled again;
 6. `CoordinateMapping::transform_into` rounds the integer variables into `pop.X_transformed`, the
    point that is evaluated. `queue_population_batch` copies these columns into the queue.
-
-**When the values arrive.** `tell(f)` calls `answer()`, then `advance()`:
-
-```cpp
-bool ModularCMAES::tell(Eigen::Ref<const Vector> f, const Eigen::Ref<const Matrix> *X)
-{
-    answer(f, X);
-    return advance();
-}
-```
-
-`answer()` goes through the queued requests in order. For each, it adds the number of points to
-`stats.evaluations` (the only place where evaluations are counted) and calls `dispatch()`, a
-`switch` over the request's `Source`:
-
-| source | the module that gets the values |
-|---|---|
-| `POPULATION` | `mutation::Strategy::tell_batch`. A point given to `tell(f, X)` that differs from the asked one replaces it (`Parameters::inject`). The value goes into `pop.f`; sequential selection may end the population here (`pop.n` shrinks). After the last individual, `end_population` calls `adapt_radii_after_sampling` of repelling and the hook `on_population_complete`. |
-| `EXTRA_POINTS` | `mutation::Strategy::tell_extra_points` (TPA's two points) |
-| `CENTER_OF_MASS` | `Parameters::tell_center_of_mass` |
-| `HILL_VALLEY` | `repelling::Repelling::answer` |
 
 **Where the data lives:**
 
@@ -184,29 +170,12 @@ mean is recombined from `pop.X`.
 
 ### Ask–tell and `run()`, bit for bit
 
-Every way of running the optimizer goes through `advance()` and `answer()`:
-
-* `step()` calls `ask()`, evaluates the queued points and calls `tell()`, until `tell()` returns
-  `true`. `run()` (`operator()`) calls `step()` until a break condition holds.
-* `mutate()` of the 1.x API runs `advance()` and `answer()` up to SELECT. `select()`,
-  `recombine()` and `adapt()` call the same functions as SELECT and UPDATE.
-* From Python, `run()` and `step()` call the C++ ones. A vectorized objective uses `step_with` in
-  the bindings, which repeats `step()` with `ask()` and `tell()`.
-
-So the ways differ only in who calls the objective. The results stay identical because:
-
-* random numbers are drawn inside `advance()`, when points are computed and queued, never when
-  values arrive: the order of the draws depends only on the steps;
-* evaluations are counted in one place, `answer()`, before a module gets the values: every budget
-  check sees the same count;
-* `tell(f, X)` replaces only the points that differ from the asked ones (an exact comparison in
-  `Strategy::tell_batch`), so passing back the asked points changes nothing.
-
-It breaks when one way gets code of its own that changes the state: a module that calls the
-objective itself (it can only where the objective is known: `run()`, `step()`, `mutate()`), or work
-in `step()` that `ask()` and `tell()` do not do. `python -m tests.golden check --drivers all` runs
-every way (the drivers `step`, `asktell`, `asktell_points`, `vectorized` and `steps`) against the
-same fixture. See [The generation and ask–tell](generation.md) and [The test tiers](testing.md).
+`step()` and `run()` are loops over `ask()` and `tell()`, and the 1.x steps (`mutate()`,
+`select()`, `recombine()`, `adapt()`) call the same functions as the steps of `advance()`. So the
+ways of running the optimizer differ only in who calls the objective. Every random draw happens
+inside `advance()`, in this one code path for all of them, and evaluations are counted in one place,
+`answer()`. `python -m tests.golden check --drivers all` runs every way against the same fixture.
+The details, and what breaks it, are on the page [The generation and ask–tell](generation.md).
 
 ## A map of the files
 
@@ -246,7 +215,7 @@ The bindings, in `bindings/`:
 |---|---|
 | `common.hpp` | Shared by all files: the caster that gives a Python objective a new array for each call, `def_pickle`, helpers (`to_bool`, `to_vector`, `repr`, `warn_deprecated`), the restart criteria as an opaque list |
 | `module.cpp` | `NB_MODULE(cmaescpp)`: the order in which the submodules are defined; `constants`, `options` (the enums), `set_seed`, `build_info`, `compute_ert`, `_internal` |
-| `parameters.cpp` | `Population`, `Modules`, `Settings`, `Weights`, `Stats`, `Solution`, `Center`, `Parameters`, `ModularCMAES` (with the Python loops of `run` and `step`), and the `es` baselines |
+| `parameters.cpp` | `Population`, `Modules`, `Settings`, `Weights`, `Stats`, `Solution`, `Center`, `Parameters`, `ModularCMAES` (with the loop of `run` and `step` for a vectorized objective), and the `es` baselines |
 | `algorithm.cpp` | The submodules `selection`, `center`, `repelling`, `matrix_adaptation`, `bounds` and `mutation` |
 | `restart.cpp` | The submodule `restart`: the criteria, with the trampoline `PyCriterion` for criteria written in Python, and the strategies |
 | `sampling.cpp` | The submodule `sampling`: the samplers and transformations, with `PySampler` for a sampler written in Python |
@@ -255,17 +224,18 @@ The bindings, in `bindings/`:
 
 | question | page | files |
 |---|---|---|
-| You add a member to a class, e.g. to CSA. What else changes? | [Saving and resuming runs](serialization.md) | `src/serialization.cpp` |
-| A golden run fails in the `resume` drivers only. | [Saving and resuming runs](serialization.md) | `src/serialization.cpp`, `tests/golden.py` |
-| A golden run fails in one driver only, e.g. `asktell`. | [The generation and ask–tell](generation.md), [The test tiers](testing.md) | `src/c_maes.cpp`, `tests/golden.py` |
-| A module needs objective values of its own (extra points). | [The generation and ask–tell](generation.md) | `include/c_maes.hpp` (`Source`), `src/c_maes.cpp` (`advance`, `dispatch`), `Parameters::reserved_points` |
+| You add a member to a class, e.g. to CSA. What else changes? | [Saving and resuming runs](serialization.md#add-a-member-to-a-class) | `src/serialization.cpp` |
+| A state does not load; the message names a byte and a path. | [Saving and resuming runs](serialization.md#a-state-does-not-load) | `src/serialization.cpp` |
+| A golden run fails in the `resume` drivers only. | [Saving and resuming runs](serialization.md#a-resumed-run-differs) | `src/serialization.cpp`, `tests/golden.py` |
+| A golden run fails in one driver only, e.g. `asktell`. | [The generation and ask–tell](generation.md#a-golden-run-differs-in-one-driver-only), [The test tiers](testing.md#the-golden-check-fails) | `src/c_maes.cpp`, `tests/golden.py` |
+| A module needs objective values of its own (extra points). | [The generation and ask–tell](generation.md#add-a-module-that-evaluates-the-objective) | `include/c_maes.hpp` (`Source`), `src/c_maes.cpp` (`advance`, `dispatch`), `Parameters::reserved_points` |
 | Why does `ask()` return more or fewer than λ points? | [The generation and ask–tell](generation.md), [Ask–tell](../getting-started/ask-tell.md) | `src/c_maes.cpp` |
 | When is the eigendecomposition, or the inverse of a factor, computed? | [Matrix adaptation internals](matrix-adaptation.md) | `include/matrix_adaptation.hpp`, `src/matrix_adaptation.cpp`, `src/lapack.cpp` |
 | The same seed gives other numbers. | [Random numbers](random-numbers.md) | `src/common.cpp` (`rng`), `src/parameters.cpp` (`generator`) |
 | Results differ on another platform or compiler. | [Random numbers](random-numbers.md), [The test tiers](testing.md) | `tests/data/golden/` |
 | A setting is rejected, or changed without being asked. | [Settings validation](settings-validation.md) | `include/settings.hpp` |
-| You add an option to an enum of `Modules`. | [The bindings](bindings.md), [The test tiers](testing.md) | `include/modules.hpp`, the factory of its family, `include/to_string.hpp`, `bindings/module.cpp`, `modcma/c_maes/__init__.py` (`get_configspace`) |
+| You add an option to an enum of `Modules`. | [The bindings](bindings.md#add-an-option-to-an-enum-of-modules), [The test tiers](testing.md) | `include/modules.hpp`, the factory of its family, `include/to_string.hpp`, `src/serialization.cpp` (`io(Modules)`), `bindings/module.cpp`, `modcma/c_maes/__init__.py` (`get_configspace`) |
 | A stub, docstring or API test fails. | [The bindings](bindings.md) | `bindings/`, `tools/gen_stubs.py`, `tests/api_dump.py` |
-| A branch changes results. Is it better or worse? | [The test tiers](testing.md) | `tests/statistical.py` |
+| A branch changes results. Is it better or worse? | [The test tiers](testing.md#a-change-that-changes-results) | `tests/statistical.py` |
 | CI fails, or a release is due. | [CI and the release](ci-release.md) | `.github/workflows/` |
 | Why is a line as it is? A comment cites #123, F2 or WP3. | [Where the history is](history.md) | `dev/overhaul-2.0.md`, `CHANGELOG.md` |
