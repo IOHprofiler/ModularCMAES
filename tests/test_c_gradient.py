@@ -465,9 +465,12 @@ class TestBBOB(unittest.TestCase):
         # runs. A bad gradient costs about one sample per generation (1 / lambda, 10 % at d = 10).
         # Measured on macOS with the cmu of #205: exact / none 0.92, 0.92, 0.64; random / none
         # 1.07, 1.08, 1.13 (before #205: 0.87, 0.87, 0.64 and 1.02, 1.04, 1.02 with 7 runs; 1.10
-        # on f12 with 15). On f12 the runs take 9 000 to 47 000 evaluations, and random / none
-        # depends on the platform: on Windows (CI of #213) 1.50 with 7 runs and 1.33 with 15. So
-        # f12 has 15 runs and a bound of 1.5 for the random gradient
+        # on f12 with 15). On f12 the runs take 9 000 to 47 000 evaluations, so the ratio of two
+        # medians depends on the seeds and the platform: on Windows (CI of #213) 1.50 with 7 runs
+        # and 1.33 with 15; on macOS 1.25 with 30 runs, 1.05 with 150 (master: 1.02). Resampled
+        # from those 150 runs (review of #213), the ratio of 15-run medians exceeds 1.5 with
+        # probability 0.3 to 0.5 %, and the ratio of 7-run medians exceeded 1.15 with probability
+        # 22 to 27 % even on master. So f12 has 15 runs and a bound of 1.5
         for fid, d, runs, bound in ((2, 10, 7, 1.15), (10, 10, 7, 1.15), (12, 20, 15, 1.5)):
             with self.subTest(fid=fid, d=d):
                 median = {

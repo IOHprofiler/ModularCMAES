@@ -97,10 +97,11 @@ struct Criteria
  * maxiter (countiter >= maxiter, after each iteration). A run took max_iter + 2 (#139).
  *
  * The default, 100 + 50 (d + 3)^2 / sqrt(lambda) (on_reset), is the MaxIter of Hansen's
- * BIPOP-CMA-ES code for Hansen (2009), Benchmarking a BI-Population CMA-ES on the BBOB-2009
- * Function Testbed (bipopcmaes.m, published with the paper, line 185: defopts.MaxIter =
- * '100 + 50 * (N+3)^2 / sqrt(popsize)'). pycma 4.6's maxiter is 100 + 150 (N + 3)^2 /
- * sqrt(popsize) (options_parameters.py:93), three times the variable term (#205).
+ * BIPOP-CMA-ES code for BBOB-2009, published with Hansen (2009), Benchmarking a BI-Population
+ * CMA-ES on the BBOB-2009 Function Testbed (bipopcmaes.m, version 3.31.bbob, last changed in
+ * November 2011, line 185: defopts.MaxIter = '100 + 50 * (N+3)^2 / sqrt(popsize)'). pycma 4.6's
+ * maxiter is 100 + 150 (N + 3)^2 / sqrt(popsize) (options_parameters.py:93), three times the
+ * variable term (#205).
  */
 struct ExceededMaxIter : Criterion
 {
@@ -182,7 +183,8 @@ struct FlatFitness : Criterion
  * TolX (Hansen 2016, App. B.3): met when sigma sqrt(C_ii) and sigma |pc_i| are below tolerance
  * sigma_start in every coordinate. "By default we set TolX to 10^-12 times the initial sigma"
  * (Hansen, The CMA Evolution Strategy: A Tutorial, arXiv:1604.00772v2, App. B.3), as Hansen's
- * BIPOP-CMA-ES code of 2009 (bipopcmaes.m: 1e-12*max(insigma)); pycma's tolx is 1e-11, absolute.
+ * BIPOP-CMA-ES code for BBOB-2009 (bipopcmaes.m, version 3.31.bbob, line 188:
+ * 1e-12*max(insigma)); pycma's tolx is 1e-11, absolute.
  * The tolerance was 1e-11 (#205).
  */
 struct TolX : Criterion

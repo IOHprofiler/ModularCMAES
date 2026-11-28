@@ -316,7 +316,7 @@ struct TPA : Strategy
                const parameters::Stats &stats) override;
 
   protected:
-    //! r = -a_tpa after a generation whose elitist selection kept every parent (#179)
+    //! r = -a_tpa + b_tpa after a generation whose elitist selection kept every parent (#179)
     void on_population_begin(parameters::Parameters &p) override;
 };
 

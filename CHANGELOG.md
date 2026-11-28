@@ -178,14 +178,14 @@ modcma is now the C++ implementation only. Upgrading from 1.x: see the
     small d and µ_eff: with the default λ by 48 % at d = 2, 25 % at d = 5, 12 % at d = 20. Results
     change for almost every configuration with λ > 1 (not `SEPARABLE`, which had the 1/4).
   * `restart.TolX.tolerance` is 1e-12 (times the run's σ₀), as the tutorial (App. B.3) and
-    Hansen's BIPOP-CMA-ES code; it was 1e-11.
+    Hansen's BIPOP-CMA-ES code for BBOB-2009; it was 1e-11.
   * `SR` keeps c_p = 1/12, the (1+1)-CMA-ES's rate (Igel, Suttorp & Hansen 2006), for every λ,
     with one success per generation; the docs now say so and name the (1+λ) rule of Igel, Hansen
-    & Roth (2007), which it does not implement. No change of results.
+    & Roth (2007), which it does not implement (an option for 2.x, #218). No change of results.
   * `mutation.TPA.b_tpa` is added to r when the point behind is better, as β in Hansen (2008,
     Eq. (10)); it was added when the point ahead is. No effect at the default 0.
   * `ExceededMaxIter`'s default, 100 + 50(d + 3)²/√λ, stays; its source is the MaxIter of
-    Hansen's BIPOP-CMA-ES code for the BBOB-2009 paper (docstrings).
+    Hansen's BIPOP-CMA-ES code for BBOB-2009 (`bipopcmaes.m`, version 3.31.bbob, docstrings).
 * Sequential selection stops a generation once at least µ points are evaluated (⌊µ ·
   `seq_cutoff_factor`⌋) and one improves on the best of the previous generation, as the framework
   paper says; with `PAIRWISE` after complete pairs, µ rounded up to even (#197). It needed µ + 1
@@ -194,7 +194,6 @@ modcma is now the C++ implementation only. Upgrading from 1.x: see the
   `TPA_INPLACE` then completes its test pair first, and `FlatFitness` counts a population of one
   as not flat. `mutation.SequentialSelection` (internal) no longer uses its `mirror` argument.
   Results change for configurations with sequential selection.
-
 * Internals: the argument of `Weights(settings, expected_length_z)` is named `settings`; during
   the 2.0 work it was `Settings` (#193). The repr of a matrix adaptation names the class of the
   object (`CholeskyAdaptation`, `SelfAdaptation`, `NaturalGradientAdaptation` and
@@ -398,7 +397,6 @@ change results, compared on BBOB before and after (`tests/statistical.py`):
   one by rounding, and was no longer the exact mirror of its partner (a mirrored pair,
   `TPA_INPLACE`'s test pair). y and z now stay the sampled ones (#209). Results change only for
   runs in which `RESAMPLE` gives up, at the rounding level at first.
-
 * The covariance update had the h_sigma correction with the wrong sign (Hansen 2016, pycma).
 * With a lazy eigendecomposition (large d), the covariance matrix itself was only updated every few
   generations, losing the updates in between; now every generation, as pycma.

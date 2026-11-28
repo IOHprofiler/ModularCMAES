@@ -604,7 +604,6 @@ class TestBestInTheBox(unittest.TestCase):
             self.assertTrue(np.isfinite(many.f_min))
 
 
-
 class TestResampleKeepsTheSample(unittest.TestCase):
     """A point that RESAMPLE keeps after 5 d rejected tries is not moved, so its y and z stay the
     sampled ones. They were recomputed from x by inversion, which changed them by rounding: the kept
@@ -634,6 +633,7 @@ class TestResampleKeepsTheSample(unittest.TestCase):
             if t > 0:  # the test points: from the second generation of a run on
                 np.testing.assert_array_equal(pop.Z[:, 1], -pop.Z[:, 0])
                 np.testing.assert_array_equal(pop.S[:, 1], pop.S[:, 0])
+
 
 if __name__ == "__main__":
     unittest.main()

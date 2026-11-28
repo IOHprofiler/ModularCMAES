@@ -233,8 +233,10 @@ class TestTpaWithElitism(unittest.TestCase):
 
     def test_no_test_points_after_a_stuck_generation(self):
         # ask() returns the population and TPA's two points, but only the population after a
-        # generation whose selection kept every parent; r is then a failure, -a_tpa
+        # generation whose selection kept every parent; r is then a failure, -a_tpa + b_tpa (the
+        # decrease of Hansen 2008, Eq. (10); b_tpa = 0 by default, 0.2 here so that it shows)
         es = c_maes.ModularCMAES(self.settings(5, "TPA", 2))
+        es.p.mutation.b_tpa = 0.2
         lam, a_tpa = es.p.lamb, es.p.mutation.a_tpa
         stuck = False
         counts = {True: 0, False: 0}
@@ -245,7 +247,7 @@ class TestTpaWithElitism(unittest.TestCase):
             self.assertTrue(es.tell(np.array([ellipsoid(x) for x in X])))
             self.assertEqual(es.p.stats.evaluations - evaluations, len(X))
             if stuck:
-                self.assertEqual(es.p.mutation.rank_tpa, -a_tpa)
+                self.assertEqual(es.p.mutation.rank_tpa, -a_tpa + 0.2)
             counts[stuck] += 1
             stuck = kept_every_parent(es)
         # both kinds of generation occurred

@@ -98,7 +98,7 @@ class ExceededMaxIter(Criterion):
     @property
     def max_iter(self) -> int:
         """
-        The most generations of one run, set at every reset to 100 + 50 (d + 3)^2 / sqrt(lambda) (rounded down; lambda of the run), or to the smaller `Strategy.max_iter` of the restart strategy (BIPOP's small runs). 100 + 50 (d + 3)^2 / sqrt(lambda) is the MaxIter of Hansen's BIPOP-CMA-ES code for the BBOB-2009 paper (Hansen 2009; bipopcmaes.m, published with it: '100 + 50 * (N+3)^2 / sqrt(popsize)'). pycma's default maxiter, 100 + 150 (d + 3)^2 / sqrt(lambda), has three times the variable term.
+        The most generations of one run, set at every reset to 100 + 50 (d + 3)^2 / sqrt(lambda) (rounded down; lambda of the run), or to the smaller `Strategy.max_iter` of the restart strategy (BIPOP's small runs). 100 + 50 (d + 3)^2 / sqrt(lambda) is the MaxIter of Hansen's BIPOP-CMA-ES code for BBOB-2009, published with Hansen (2009) (bipopcmaes.m, version 3.31.bbob of November 2011, line 185: '100 + 50 * (N+3)^2 / sqrt(popsize)'). pycma's default maxiter, 100 + 150 (d + 3)^2 / sqrt(lambda), has three times the variable term.
         """
 
     @max_iter.setter
@@ -283,7 +283,7 @@ class TolX(Criterion):
     """
     Met when the search distribution has become very small in every coordinate.
 
-    Met when every entry of `tolx_vector` (sigma times the standard deviations sqrt(C_ii) and the absolute values of the evolution path p_c) is smaller than tolerance times the step size at the start of the run (Hansen 2016, App. B.3: "By default we set TolX to 10^-12 times the initial sigma"; also Hansen's BIPOP-CMA-ES code of 2009). pycma's tolx is the same test with an absolute tolerance, 1e-11. The tolerance was 1e-11 before 2.0 (#205).
+    Met when every entry of `tolx_vector` (sigma times the standard deviations sqrt(C_ii) and the absolute values of the evolution path p_c) is smaller than tolerance times the step size at the start of the run (Hansen 2016, App. B.3: "By default we set TolX to 10^-12 times the initial sigma"; also Hansen's BIPOP-CMA-ES code for BBOB-2009, bipopcmaes.m, version 3.31.bbob). pycma's tolx is the same test with an absolute tolerance, 1e-11. The tolerance was 1e-11 before 2.0 (#205).
 
     For every matrix adaptation: C_ii from `Adaptation.coordinate_wise_variances`, and p_c where the adaptation has one (COVARIANCE, COVARIANCE_NO_EIGV, SEPARABLE, CHOLESKY).
     """

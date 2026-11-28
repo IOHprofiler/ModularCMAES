@@ -62,7 +62,7 @@ struct Stats
     //! c_p = 1/12: the (1+1)-CMA-ES (Igel, Suttorp & Hansen 2006, Table 1), for every lambda.
     //! The (1+lambda)-CMA-ES (Igel, Hansen & Roth 2007) smooths the share of successful offspring
     //! with c_p = p_t lambda / (2 + p_t lambda); SR counts one success per generation, so the
-    //! (1+1) rate stays (#205)
+    //! (1+1) rate stays (#205; the (1+lambda) rule as an option: #218)
     Float success_ratio = 2.0 / 11.0;
     Float cp = 1.0 / 12.0;
     size_t last_update = 0;
