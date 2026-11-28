@@ -32,7 +32,7 @@ The generator of an optimizer is shared, not copied, by the objects that draw fr
 | `sampling::Sobol`, `sampling::Halton` | the shuffle of the Sobol cache and the scrambling permutations of Halton, at construction |
 | `sampling::FastGaussian` (`fast_sampling`) | two numbers at construction, which seed its own xoshiro256++ |
 | `mutation::SigmaSampler` | one step size per individual (`sample_sigma`, LPXNES, SA) |
-| `bounds::COTN`, `bounds::UniformResample` | the repaired coordinates |
+| `bounds::COTN`, `bounds::UniformResample` | the repaired coordinates: of samples, of TPA's points, and of the gradient point (`correct_point`, called by `inject_gradient()` between `ask()` and `tell()`) |
 | the center placements (`center_placement.cpp`) | the center of a new run, through `p.generator` |
 | `restart::BIPOP` | the population of a small run and its step size, through `p.generator` |
 
@@ -80,8 +80,9 @@ The default sample is therefore: d uniform numbers from mt19937, each mapped by 
    Or draw from `*p.generator` in a method that gets `Parameters &p`, as the center placements do.
 2. Turn the raw output into numbers with `rng::uniform`, `rng::below`, `rng::shuffle` or a sampler,
    never with a distribution of the standard library.
-3. Draw when the module computes its points, inside `ModularCMAES::advance()`, not when the values
-   arrive ([The generation and ask–tell](generation.md)).
+3. Draw when the module computes its points, in its step of `ModularCMAES::advance()`, not when
+   the values arrive, and never in code that only one driver runs
+   ([The generation and ask–tell](generation.md#asktell-and-run-bit-for-bit)).
 4. Save the state of the draws: a shared generator with `a.generator(...)`, a distribution with
    state (`rng::normal` keeps the second number of a pair) with its `io()`.
 
@@ -97,7 +98,7 @@ off by default must not draw when it is off.
   `p.generator` (an object created with the default `rng::global()`), or the optimizers were created
   without a seed after different calls to `set_seed`. `tests/test_c_rng.py` checks that interleaved
   optimizers do not share numbers and that a seed is independent of the global generator.
-* **Different drivers**: a draw outside `advance()`; see
+* **Different drivers**: a draw in code that only one driver runs; see
   [The generation and ask–tell](generation.md#a-golden-run-differs-in-one-driver-only).
 * **Another platform from the first generation on**: a draw through a distribution of the standard
   library (search for `std::uniform_`, `std::normal_distribution`, `std::shuffle`). Later divergence

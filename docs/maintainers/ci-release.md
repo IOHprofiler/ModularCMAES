@@ -14,12 +14,16 @@ Triggers: a pull request, a push to master, or a run by hand
 (`gh workflow run python-package.yml --ref <branch>`). A new push to a pull request cancels the run
 it supersedes; every run on master runs to the end (its own concurrency group).
 
-| job | what it runs |
-|---|---|
-| `build` | the package (`pip install --no-build-isolation -e .`), then `coverage run -m unittest discover`; on Python 3.12, `python -m tests.golden write` into the artifact `golden-fixture-<os>`; on the free-threaded 3.14t, a check that importing modcma keeps the GIL disabled |
-| `cpp` | the CMake build, `ctest`, a short run of `modcma_bench`, the C++ examples (`examples/cpp/`), and the same with LAPACK linked (`-DMODCMA_LAPACK=ON`) |
-| `docs` | `python tools/gen_docs.py --check` (the option tables are up to date) and `zensical build --strict` |
-| `types` | `pyright modcma tests/typing_usage.py` (the stubs work for a type checker) |
+| job | runs on | what it runs |
+|---|---|---|
+| `build` | the matrix below | the package (`pip install --no-build-isolation -e .`; on Windows MSVC with Ninja), then `coverage run -m unittest discover`; `ioh` when a wheel exists (else the BBOB example is skipped); on Python 3.12, `python -m tests.golden write` into the artifact `golden-fixture-<os>`, and on Linux the upload of the coverage report; on the free-threaded 3.14t, a check that importing modcma keeps the GIL disabled |
+| `cpp` | `ubuntu-latest` | the CMake build, `ctest`, a short run of `modcma_bench`, the C++ examples (`examples/cpp/`), and the same with LAPACK linked (`-DMODCMA_LAPACK=ON`) |
+| `docs` | `ubuntu-latest` | `python tools/gen_docs.py --check` (the option tables are up to date) and `zensical build --strict` |
+| `types` | `ubuntu-latest` | `pyright modcma tests/typing_usage.py` (the stubs work for a type checker) |
+
+So Windows runs only `build`, and some checks run only on Linux: the bit-exact golden check (the
+only runner with a fixture, below), the C++ tests and examples, the benchmark, the LAPACK build,
+the docs build and `gen_docs.py --check`, pyright, and, on pull requests, the free-threaded build.
 
 The matrix of `build` depends on the branch; the comment above it explains why:
 

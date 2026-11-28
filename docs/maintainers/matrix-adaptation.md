@@ -24,7 +24,8 @@ shift `dm`, the path `ps` and its input `dz`, the diagonal of C (`coordinate_wis
 | `adapt_evolution_paths_inner` | `adapt_evolution_paths`, which first computes `dm` and `dz` | the paths |
 | `adapt_matrix_inner` | `adapt_matrix` | the update of the matrix; returns false when it fails |
 | `metric` | the restart criteria, `Parameters::tell_center_of_mass` | the eigendecomposition of the sampled C (below) |
-| `keeps_metric`, `rank_one_path` | `restart::Criteria::get`, `TolX` | whether `metric()` costs nothing; the path p_c, or null |
+| `keeps_metric` | `longest_axis` and `shortest_axis` in `restart_criteria.cpp` (MaxSigma, MaxDSigma, MinDSigma) | whether `metric()` costs nothing; if not, these criteria use the diagonal of C instead |
+| `rank_one_path` | TolX | the path p_c, or null |
 | `restart`, `start_from` | `Parameters::finish_restart`, the constructor of `Parameters` | back to the initial distribution; start from C0 (warm starting, #89) |
 
 In a generation, `Parameters::adapt` calls `adapt_evolution_paths`, then the step-size adaptation,
@@ -56,7 +57,8 @@ part. A full matrix written from Python makes the two disagree.
 
 **`factor_version`** counts the changes of the sampling factor. It increases at a restart, at
 `start_from`, at the start of every matrix update of SEPARABLE, MATRIX, CHOLESKY, CMSA and
-NATURAL_GRADIENT, and at every eigendecomposition of COVARIANCE (also one that fails).
+NATURAL_GRADIENT, at every eigendecomposition of COVARIANCE (also one that fails), and at every
+Cholesky factorization of COVARIANCE_NO_EIGV (its `perform_eigendecomposition`).
 
 **`metric()`** returns the eigendecomposition of the sampled covariance, C = B diag(d)² Bᵀ, as a
 `Metric` (a view; the guide's page on [matrix adaptation](../guide/matrix-adaptation.md) describes
@@ -86,10 +88,12 @@ inverse every generation would cost O(d³). There `MatrixAdaptation::adapt_matri
 M⁻¹ ← F⁻¹ M⁻¹, where F⁻¹ follows from the Woodbury identity (`update_inverse`). When the update
 cannot be applied (a decay a ≤ 0, an ill-conditioned small system), `inverse_fallbacks` increases
 and the inverse is marked outdated. Rounding errors of the update grow in small dimensions, so up
-to `inverse_recompute_max_dim` the inverse is recomputed exactly every `inverse_recompute_interval`
-generations of a run; the measurements behind both limits are in the comments of the two
-constants. Without elitism and TPA_INPLACE, and for the (1+1)-ES, the inverse is just marked
-outdated after every update.
+to `inverse_recompute_max_dim` (30) the inverse is recomputed exactly every
+`inverse_recompute_interval` (400) generations of a run. Above 30 it is never recomputed exactly,
+by design: the measurements in the comments of the two constants put the drift there below 1e-13.
+Both constants, `inverse_fallbacks` and `M_inv` can be read from Python
+(`es.p.adaptation.inverse_fallbacks`). Without elitism and TPA_INPLACE, and for the (1+1)-ES, the
+inverse is just marked outdated after every update.
 
 **Python writes do not invalidate caches.** Writing `M`, `A`, `C`, `M_inv` or `A_inv` from Python
 does not change `factor_version` or the `outdated_*` flags. A computed metric and the inverse factors
@@ -172,8 +176,9 @@ these paths.
 ### The inverse drifts
 
 `M @ M_inv` far from I in a long elitist run of MA-ES: look at `inverse_fallbacks` (updates that
-could not be applied) and at the dimension (above `inverse_recompute_max_dim` there is no exact
-recomputation). `TestFactorUpdates` in `tests/test_c_adaptation.py` measures the drift.
+could not be applied) and at the dimension (above `inverse_recompute_max_dim`, 30, there is no exact
+recomputation; at d = 50 the drift measured over 1500 generations of a rotated ellipsoid stayed near
+1e-14). A matrix written from Python is not seen by the Woodbury update: `M_inv` then stays stale. `TestFactorUpdates` in `tests/test_c_adaptation.py` measures the drift.
 
 ### Results differ between machines with the same compiler
 

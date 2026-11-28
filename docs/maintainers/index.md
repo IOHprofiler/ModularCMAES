@@ -172,9 +172,9 @@ mean is recombined from `pop.X`.
 
 `step()` and `run()` are loops over `ask()` and `tell()`, and the 1.x steps (`mutate()`,
 `select()`, `recombine()`, `adapt()`) call the same functions as the steps of `advance()`. So the
-ways of running the optimizer differ only in who calls the objective. Every random draw happens
-inside `advance()`, in this one code path for all of them, and evaluations are counted in one place,
-`answer()`. `python -m tests.golden check --drivers all` runs every way against the same fixture.
+ways of running the optimizer differ only in who calls the objective. Every random draw happens in
+code that every way runs, in the same order (the steps of `advance()`, gradient injection, the
+constructors), and evaluations are counted in one place, `answer()`. `python -m tests.golden check --drivers all` runs every way against the same fixture.
 The details, and what breaks it, are on the page [The generation and ask–tell](generation.md).
 
 ## A map of the files
@@ -201,7 +201,7 @@ The core: each header in `include/` with its source in `src/`.
 | `bounds.hpp` | `bounds.cpp` | The bound corrections; `correct_point` for a single point (TPA's points, gradient injection) |
 | `center_placement.hpp` | `center_placement.cpp` | Where a new run starts after a restart |
 | `mapping.hpp` | | `CoordinateMapping`: the rounding of the integer variables |
-| `serialization.hpp` | `serialization.cpp` | Saving and loading a state (#91, #183): `put` and `make` per class, the type tags of the modules, the format version, the checksum |
+| `serialization.hpp` | `serialization.cpp` | Saving and loading a state (#91, #183, #192): one `io()` per class for both directions, `header()` and `create()`, the registries of the module types with their tags, the format version, the checksum |
 | `lapack.hpp` | `lapack.cpp` | LAPACK and BLAS (linked, or scipy's), used from a threshold dimension on |
 | `es.hpp` | `es.cpp` | The baselines `OnePlusOneES` and `MuCommaLambdaES` (`modcma.es`), separate from `ModularCMAES` |
 | `functions.hpp` | `functions.cpp` | Test functions and a random rotation, for the C++ examples |

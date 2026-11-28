@@ -115,22 +115,32 @@ piece for a new option.
 
 Bind the new name, and keep the old one as an alias in one of the four forms above, with
 `warn_deprecated("old is deprecated; use new")`. Add a test to `tests/test_c_deprecated.py`, an
-`ACCEPTED` entry if `api_dump compare` reports the old name, a row in the migration guide's table,
+`ACCEPTED` entry if `api_dump compare` reports the old name, a row in the table of `docs/migration.md`,
 a line in the changelog, and regenerate the stubs. An internal name (a method of a module object)
 may change without an alias: its `ACCEPTED` reason is `"internal: ..."`.
 
 ### Add an option to an enum of `Modules`
 
 1. Append the value last in `include/modules.hpp`, with its name in `include/to_string.hpp`.
-2. `.value("NAME", Enum::NAME, "docstring")` in `define_options` (`bindings/module.cpp`), and the
+2. Its `case` in the factory of its family. The factories have a `default:` that falls through to
+   the default option (`mutation::get` to CSA, `matrix_adaptation::get` to COVARIANCE), so a missing
+   `case` silently gives the default.
+3. Its defaults: a new step-size adaptation needs its `case` in `get_default_cs` and
+   `get_default_damps` (`src/weights.cpp`), whose `default:` gives other rules' values, and the
+   docstrings of `Weights.cs` and `Weights.damps` in `bindings/parameters.cpp`, which list the
+   value per rule.
+4. `.value("NAME", Enum::NAME, "docstring")` in `define_options` (`bindings/module.cpp`), and the
    binding of its class, if any (above).
-3. The new last value in `io(parameters::Modules &)` in `src/serialization.cpp`.
-4. `gen_stubs.py`, then `gen_docs.py` (the option table of its guide page).
-5. `get_all_module_options` picks the option up; the conditions of `get_configspace`
-   (`_INACTIVE_FOR` and the tables next to it in `modcma/c_maes/__init__.py`) only when the option
-   makes a hyperparameter unused (`tests/test_c_tuning.py` mirrors them).
-6. The compatibility page, the changelog, and the golden fixtures: the pairwise set changes
-   ([The test tiers](testing.md)).
+5. The new last value in `io(parameters::Modules &)` in `src/serialization.cpp`.
+6. `gen_stubs.py`, then `gen_docs.py` (the option table of its guide page).
+7. `get_all_module_options` picks the option up. The conditions of `get_configspace` in
+   `modcma/c_maes/__init__.py` (`_INACTIVE_FOR`: which hyperparameters, such as `damps`, each option
+   reads; the tables next to it) change when the option reads or leaves unused a hyperparameter;
+   `tests/test_c_tuning.py` mirrors them.
+8. `tools/count_variants.py` and the counts of variants in `docs/guide/modules.md`
+   (`tests/test_c_variant_count.py` checks that they agree).
+9. The user docs: the guide page of its family, the deep dive, the compatibility page, the
+   changelog; and the golden fixtures, regenerated with the new runs ([The test tiers](testing.md)).
 
 ## When it breaks
 

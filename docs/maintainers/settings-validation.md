@@ -37,7 +37,8 @@ Only the constructor adjusts, in this order:
 1. With λ = 1, PAIRWISE becomes NONE (before the next rule, which would make λ even).
 2. PAIRWISE with an odd λ: λ increases by one.
 3. μ, when it was not given, is the default of the final λ and the modules (`default_mu0`).
-4. NATURAL_GRADIENT with `active` uses the utilities (`weights` UTILITY); UTILITY turns `active` on;
+4. NATURAL_GRADIENT with `active` and the DEFAULT weights uses the utilities (`weights` UTILITY);
+   UTILITY turns `active` on;
    NONE and CMSA turn it off.
 5. λ = 1 makes the (1+1)-ES (`one_plus_one`): elitism, equal weights, the success rule, no active
    update, no sequential selection, and RESTART instead of IPOP or BIPOP.
@@ -45,9 +46,11 @@ Only the constructor adjusts, in this order:
 
 The reason for each is in the comment above it, with its issue. The list for users is on the
 [compatibility](../guide/compatibility.md#combinations-that-are-adjusted) page. Changing
-`settings.modules` in place, or `lambda0` with its setter, does not run the adjustments again; the
-combinations they would have changed are then rejected by `require_consistent` (λ = 1 against
-`one_plus_one`, an odd λ with PAIRWISE).
+`settings.modules` in place, or `lambda0` with its setter, does not run the adjustments again.
+`require_consistent` then rejects only the combinations of λ: λ = 1 against `one_plus_one`, and an
+odd λ with PAIRWISE. The other combinations that the constructor would have adjusted (`active`
+with NONE or CMSA, COVARIANCE without CSA, ...) are not checked: the optimizer is built with the
+modules as they are.
 
 ### What is derived
 

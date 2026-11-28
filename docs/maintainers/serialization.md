@@ -34,7 +34,7 @@ The methods of `Writer` and `Reader`:
 
 | method | bytes |
 |---|---|
-| `u8`, `u32`, `u64`, `i64` | integers, little-endian; `i64` for signed integers (`int`, `Eigen::Index`) |
+| `u64`, `i64` | 64-bit integers, little-endian; `i64` for signed ones (`int`, `Eigen::Index`). The 8- and 32-bit methods have no form that reads into a member: they serve the header, the flags and the generators |
 | `f64` | a double with all its bits |
 | `flag` | a bool as one byte, 0 or 1 |
 | `size` | a `size_t` as 8 bytes; the largest `size_t` (the sentinel "no limit") as the largest 64-bit value, so that a state moves between 32- and 64-bit platforms |
@@ -95,7 +95,7 @@ registries of the module types at the end of `Access`, and `save()` and `load()`
 
 ### Where saving and loading differ
 
-Nearly all the code serves both directions. It differs in five places, and when a state does not
+Nearly all the code serves both directions. It differs in six places, and when a state does not
 load, or does not save to the same bytes after loading, these are the places to look first:
 
 1. **The methods of `Writer` and `Reader`** themselves.
@@ -123,6 +123,8 @@ load, or does not save to the same bytes after loading, these are the places to 
    the 624 words of the C++ standard's representation, which `generator_state` recovers from the
    generator's output; `set_generator_state` sets them with a seed sequence. A state written with
    libstdc++ therefore loads with libc++ and MSVC's library.
+6. **`save()` and `load()`**, at the end of the file: the header (the magic number, the version,
+   the kind of object), the checksum, and the check that no bytes are left after the object.
 
 ### Classes that use their base class's `io()`
 
@@ -146,6 +148,8 @@ classes have no `io()` of their own:
 
 **A member added to one of the classes in the right column is not saved**, and nothing fails to
 compile. It is saved once the class gets an `io()` of its own that calls its base class's first.
+Every step-size adaptation derives from `mutation::Strategy` directly, so its `io()` calls
+`Strategy`'s.
 
 ### What is not saved
 
@@ -217,9 +221,12 @@ What changes the format, and what does not:
         a.f64(s.new_member); // a Writer always writes the newest version
     ```
 
-    `tests/test_c_state_format.py` then no longer expects format-1 states to save to the same bytes
-    (its docstring says what it checks after a new version), and the user guide's page on saving
-    and resuming says which versions load.
+    Three tests hard-code the version and need an edit by hand:
+    `test_a_loaded_state_saves_to_the_same_bytes` in `tests/test_c_state_format.py` (it asserts
+    version 1 and compares the bytes; after a new version it checks only that format-1 states load,
+    as its docstring says), and `TestStateErrors.test_format` and `test_newer_format` in
+    `tests/test_c_pickle.py` (the version written, and a state of version 2 that must count as
+    newer). The user guide's page on saving and resuming says which versions load.
 7. **Run the checks** (below): `tests/test_c_pickle.py`, `tests/test_c_state_format.py`, and
    `python -m tests.golden check --drivers resume`.
 
@@ -265,10 +272,16 @@ with the checksum recomputed.)
 * **The problem**: here a failed `a.check()` in the `io()` of `mutation::SequentialSelection`.
 * **The byte**: where reading stopped, counted from the start of the state, the magic number
   included. In Python, `state.find(b"NoSequentialSelection")` locates a tag in the bytes.
-* **The path**: the kind of the state, then each module being read, by the name that `poly()`
-  gives it and its tag. Objects that are not modules (Settings, a population, the weights) add
-  nothing: a path that ends at `ModularCMAES` means the failure was in `Parameters` or one of its
-  values, outside any module.
+* **The path**: the kind of the state, then each module being read when reading stopped, by the
+  name that `poly()` gives it and its tag. Objects that are not modules (Settings, a population,
+  the weights) add nothing to the path.
+
+Both say where reading stopped, which is not always where the cause is. A failed `a.check()` names
+its cause. A read that went out of step (the `Reader` reads a member that the `Writer` did not write
+there) goes on reading other bytes as the following members, and fails later, at a length or a flag
+that makes no sense, possibly after the module has been left: the path then ends at
+`ModularCMAES`. Look at the module whose tag comes last before the byte,
+`state.rfind(b"CSA", 0, byte)` for each candidate tag, and at its `io()`.
 
 | message | meaning | look at |
 |---|---|---|
@@ -276,12 +289,13 @@ with the checksum recomputed.)
 | `not a modcma state`, `the state holds a Settings, not a ModularCMAES` | the wrong bytes, or the wrong class to load them | the caller |
 | `written by a newer modcma, in format version 2` | a newer format | update modcma |
 | `unknown step-size adaptation type 'X' (written by a newer modcma?)` | a tag that the registry does not have | the registry: a renamed or removed entry |
-| `truncated: the data ends in the middle of the object` | the `Reader` reads more than the `Writer` wrote | the five places where saving and loading differ |
+| `truncated: the data ends in the middle of the object` | the `Reader` reads more than the `Writer` wrote | the six places where saving and loading differ |
 | `corrupted: 8 bytes after the object` | the `Reader` reads less than the `Writer` wrote | the same |
+| `corrupted: a length of N exceeds the data`, `a matrix of R x C exceeds the data`, `a boolean is N`, `X has the unknown value N` | the `Reader` read bytes that are not what it expects: almost always a read out of step | the module whose tag comes last before the byte; the six places |
 | `corrupted: ...` (another text) | a failed `a.check()` | the `io()` with that text |
 
 A state written by the same build should always load. If it does not, saving and loading disagree,
-almost always in one of the five places above: a member written in one direction only, a branch on
+almost always in one of the six places above: a member written in one direction only, a branch on
 `A::loading` that reads something else, or a `create()` that sizes an object differently from what
 `io()` reads.
 
@@ -295,20 +309,31 @@ python -m tests.golden check --drivers resume
 python -m tests.golden check --drivers pickle_asktell --only special/repelling_coverage
 ```
 
-The unit tests do not run it (`tests/test_c_golden.py` runs `--drivers all`), so run it after a
-change to a class with state. Its three drivers locate the missing state:
+Without a fixture for your toolchain it prints `SKIP` and exits 0. The unit tests run a subset:
+`TestResumeGoldenSubset` in `tests/test_c_pickle.py` takes a few golden configurations with short
+budgets, lets the three resume drivers take turns, and compares with the same runs uninterrupted, on
+every platform and without a fixture. The full check runs only by hand: run it after a change to a
+class with state. Its three drivers locate the missing state:
 
-| driver | the round trip | when only this driver fails, the missing member lives |
+| what fails | the round trip | the missing member lives |
 |---|---|---|
-| `pickle` | before every generation | between generations: a module's state |
-| `pickle_asktell` | between every `ask()` and `tell()`: also between the batches of sequential selection, before TPA's points and between the hill-valley points of a restart | within a generation: the generation in progress, the archive update of repelling, a module's state during sampling |
-| `pickle_steps` | between the steps of the 1.x API (after `mutate()`, `select()` and `recombine()`) | between selection and the update |
+| all three drivers | (each of the below) | in state that every generation uses: a module's member, a counter |
+| only `pickle` | before every generation | between generations |
+| only `pickle_asktell` | between every `ask()` and `tell()`: also between the batches of sequential selection, while TPA's points wait for their values, and between the hill-valley points of a restart | within a generation: the generation in progress, the archive update of repelling, a module's state during sampling |
+| only `pickle_steps` | between the steps of the 1.x API (after `mutate()`, `select()` and `recombine()`) | between the end of the population and the update |
 
-A mismatch names the run, the driver and the first checkpoint that differs (every 10 generations).
-To find the generation and the member, resume once and compare:
+A mismatch names the run, the driver and the checkpoint (every 10 generations) in whose generations
+the first difference lies. A difference that appears long after the round trip points to a counter
+or a periodic event that the loaded run gets wrong: the lazy eigendecomposition
+(`stats.last_update`), the exact recomputation of `M_inv` (`inverse_recompute_interval`), a restart
+criterion's history, a restart.
+
+To find the generation, resume once, at the point where the driver does, and compare with the run
+that was not interrupted:
 
 ```python
 import pickle
+import warnings
 
 import numpy as np
 
@@ -319,36 +344,44 @@ def sphere(x):
     return float(np.sum(x**2))
 
 
-def generations(es, n):
-    """The mean and the step size after each of n generations"""
-    trajectory = []
-    for _ in range(n):
-        es.step(sphere)
-        trajectory.append((es.p.adaptation.m.copy(), es.p.mutation.sigma))
-    return trajectory
+def trajectory(make, n, resume=None):
+    """The mean and the step size after each of n generations, run by ask-tell. resume=(g, k): a
+    pickle round trip between the k-th ask() and its tell() in generation g (counted from 0)"""
+    es, out = make(), []
+    for t in range(n):
+        k = 0
+        while True:
+            X = es.ask()
+            if resume == (t, k):
+                es = pickle.loads(pickle.dumps(es))
+            k += 1
+            if es.tell([sphere(x) for x in X]):
+                break
+        out.append((es.p.adaptation.m.copy(), es.p.mutation.sigma))
+    return out
 
 
-def first_difference(make, g, n=30):
-    """The first generation at which a run resumed after generation g differs, or None"""
-    reference = generations(make(), n)
-    es = make()
-    generations(es, g)
-    resumed = generations(pickle.loads(pickle.dumps(es)), n - g)
-    for t, ((m1, s1), (m2, s2)) in enumerate(zip(reference[g:], resumed), start=g + 1):
+def first_difference(make, resume, n=30):
+    """The first generation (from 1) whose mean or step size differs after the round trip, or None"""
+    reference, resumed = trajectory(make, n), trajectory(make, n, resume)
+    for t, ((m1, s1), (m2, s2)) in enumerate(zip(reference, resumed), start=1):
         if s1 != s2 or not np.array_equal(m1, m2):
             return t
     return None
 
 
 def make():
-    return modcma.ModularCMAES(modcma.settings_from_dict(5, budget=2000, seed=1, ssa="TPA"))
+    settings = modcma.settings_from_dict(5, budget=3000, seed=1, ssa="TPA", sequential_selection=True)
+    return modcma.ModularCMAES(settings)
 
 
-print(first_difference(make, 10))  # None: the resumed run continues bit for bit
+# A round trip after the first, second and third ask() of generation 10, each before its tell()
+# (a k past the last ask() of that generation makes no round trip)
+print([first_difference(make, (10, k)) for k in range(3)])  # [None, None, None]
 ```
 
-Then compare the attributes of the modules right after loading. A member that is not saved keeps
-the value that `create()` gave it:
+Then compare the attributes of every part of the optimizer right after loading. A member that is
+not saved keeps the value that `create()` gave it:
 
 ```python
 def differences(a, b):
@@ -358,7 +391,9 @@ def differences(a, b):
         if name.startswith("_"):
             continue
         try:
-            x, y = getattr(a, name), getattr(b, name)
+            with warnings.catch_warnings():  # dir() lists the deprecated aliases too
+                warnings.simplefilter("ignore", DeprecationWarning)
+                x, y = getattr(a, name), getattr(b, name)
         except Exception:
             continue
         if isinstance(x, (bool, int, float, np.ndarray)):
@@ -367,16 +402,33 @@ def differences(a, b):
     return found
 
 
+def compare(es, loaded):
+    """differences() for every module and value of the optimizer's parameters"""
+    parts = ["sampler", "adaptation", "mutation", "selection", "restart_strategy", "bounds",
+             "repelling", "center_placement", "weights", "stats", "pop", "old_pop", "settings"]
+    for part in parts:
+        found = differences(getattr(es.p, part), getattr(loaded.p, part))
+        if found:
+            print(part, found)
+    for a, b in zip(es.p.criteria.items, loaded.p.criteria.items):
+        if differences(a, b):
+            print("criterion", a.name, differences(a, b))
+
+
 es = make()
-generations(es, 10)
-loaded = pickle.loads(pickle.dumps(es))
-for module in ("mutation", "adaptation", "restart_strategy", "repelling", "bounds"):
-    print(module, differences(getattr(es.p, module), getattr(loaded.p, module)))
+for _ in range(10):  # ten generations
+    while not es.tell([sphere(x) for x in es.ask()]):
+        pass
+es.ask()  # between ask() and tell(), as the driver pickle_asktell
+compare(es, pickle.loads(pickle.dumps(es)))  # prints nothing: nothing is lost
 ```
 
-A member that is not bound to Python does not show here: compare it in C++ (a debugger, or a
-temporary print), starting with the members added most recently (`git log -p include/`) and the
-classes that use their base class's `io()`.
+With a member lost on loading (simulated by overwriting `es.p.adaptation.pc` and
+`es.p.mutation.sigma_old` after `pickle.loads`), `compare` prints `adaptation ['pc']` and
+`mutation ['sigma_old']`, and `first_difference` gives 12 for the round trips at the first and
+second `ask()` of generation 10. A member that is not bound to Python does not show in `compare`:
+compare it in C++ (a debugger, or a temporary print), starting with the members added most recently
+(`git log -p include/`) and the classes that use their base class's `io()`.
 
 ### A state of format 1 no longer loads
 
@@ -387,4 +439,5 @@ written with another method. The same bytes are a matter of the method, not of t
 `AdaptiveRepelling::last_restart_evaluations` became a `size_t` in #192 and is written with
 `a.size`, which writes the same 8 bytes as `a.i64` did for the counts it can hold.
 `python -m tests.test_c_state_format write <path>` writes the states of the current code to
-another file, to compare with the record (`read(<path>)` in the same module).
+another file, to compare with the record (`read(<path>)` in the same module). Always give the path:
+without one, `write` overwrites the record, `tests/data/states/format1.xz`.

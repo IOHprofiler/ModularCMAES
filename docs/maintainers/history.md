@@ -25,7 +25,7 @@ where each kind of reference leads, and how to get from a line of code to the di
 | `D1`–`D10` | a decision of the maintainer | `D2`: a change of the summation order is validated statistically |
 | `WP0`–`WP8` | the work packages of the overhaul (done) | `WP3`: ask–tell |
 | `T<wp>.<n>` | a task of a work package | `T0.1`: the golden fixtures; `T2.8`: one matrix product per batch |
-| `F1`–`F30` | a finding of the second review (WP23), each mapped to an issue | `F1`: sampled step sizes per coordinate (#71) |
+| `F1`–`F30` | a finding of the second review (WP23), mapped to an issue; F2 and F30 were fixed in 2.0.0 without one | `F1`: sampled step sizes per coordinate (#71) |
 | `WP9`–`WP22` | planned work, moved to issues | |
 
 The file has a table that maps the F-numbers to issues. Read an F-number together with the issue

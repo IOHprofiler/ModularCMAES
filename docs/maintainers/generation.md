@@ -19,13 +19,41 @@ the [overview page](index.md#one-generation-end-to-end).
 
 | step | what happens | what it calls |
 |---|---|---|
-| **BEGIN** | `stop_flags()` checks the stop conditions: the target, `max_generations`, a restart criterion with `restart_strategy` STOP, and the budget (below). When one holds and the run has not ended yet, the run ends (`Parameters::end_run`) and its center of mass is queued; next END. Otherwise `Parameters::begin_generation` makes the last population `old_pop` (a swap of the buffers) and asks the restart criteria. When one is met, the restart strategy gives the step size of the new run (IPOP and BIPOP also set a new λ and μ), the run ends, and its center of mass is queued; next RESTART. Otherwise next SAMPLE. | `stop_flags`, `Parameters::begin_generation`, `restart::Strategy::update`, `Parameters::begin_restart`, `Parameters::end_run` |
-| **END** | The center of mass has its value (`dispatch` passed it to `Parameters::tell_center_of_mass`, which records the run in `stats.centers`). `ended` is set: `break_conditions()` holds. `advance()` returns `true`. | |
-| **RESTART** | The center's value started the update of the repelling archive (`tell_center_of_mass` calls `Repelling::begin_update`, which calls `on_restart`). While the archive has a query (`has_query`), its next hill-valley point is queued, one at a time: the next point depends on this one's value (`Repelling::answer`, which calls `on_shared_basin` and, after the last test, `on_update_end`). Then `next` becomes SAMPLE, and `Parameters::finish_restart` starts the new run. | `Repelling::has_query`, `query_point`; `finish_restart`: `fit_lambda_to_budget`, `Sampler::reset`, `Weights::init`, new `pop` and `old_pop`, a new `mutation` (`mutation::get`), `Adaptation::restart` and `start_from` (C0), the center placement, `Criteria::reset` (each criterion's `on_reset`) |
-| **SAMPLE** | `begin_population` starts the population: `pop.n` = λ, a new block of orthogonal samples (`Sampler::begin_generation`), the step sizes of the individuals (`pop.S`), the threshold of threshold convergence, `Repelling::prepare_sampling`, then the hook `on_population_begin`. The first batch is sampled and queued (`queue_population_batch`), then the extra points of the step-size adaptation (`queue_extra_points`): TPA's two, when this generation has them. A gradient can now be injected (`gradient_open`). | `mutation::Strategy::begin_population`, `sample_batch_from`, `n_extra_points_due`, `extra_points` |
-| **POPULATION** | The next batch, until every individual has its value. Only sequential selection has more than one batch. | `mutation::Strategy::sample_batch_from` |
-| **SELECT** | Elitism appends the parents, the pool is sorted (with pairwise selection, the winners of the mirrored pairs first) and cut to λ. The best solutions and the success of the generation go into `stats`. | `selection::Strategy::select` |
-| **UPDATE** | `next` becomes BEGIN, then the new mean, the evolution paths, the step size, the matrix and the restart criteria are updated; `stats.t` increases. `advance()` returns `true`: the generation is complete. | `Parameters::recombine`; `Parameters::adapt`: `Adaptation::adapt_evolution_paths`, `mutation::Strategy::adapt`, `Adaptation::adapt_matrix`, `Criteria::update` |
+| **BEGIN** | Checks the stop conditions; when one holds, the run ends and its center of mass is queued (next END). Otherwise the last population becomes `old_pop`; when a restart criterion is met, the run ends and its center of mass is queued (next RESTART). Otherwise next SAMPLE. | `stop_flags`, `Parameters::begin_generation`, `restart::Strategy::update`, `Parameters::end_run` |
+| **END** | The center of mass has its value: the optimizer has stopped (`ended`). | |
+| **RESTART** | Queues the hill-valley points of the repelling archive, one at a time; then starts the new run. | `Repelling::has_query`, `query_point`; `Parameters::finish_restart` |
+| **SAMPLE** | Starts the population, samples and queues its first batch, then TPA's points. | `mutation::Strategy::begin_population`, `sample_batch_from`, `n_extra_points_due`, `extra_points` |
+| **POPULATION** | Queues the next batch, until every individual has its value. | `mutation::Strategy::sample_batch_from` |
+| **SELECT** | Elitism, pairwise selection, the sort; the best solutions into `stats`. | `selection::Strategy::select` |
+| **UPDATE** | The mean, the paths, the step size, the matrix, the restart criteria; `stats.t` increases. | `Parameters::recombine`, `Parameters::adapt` |
+
+The details:
+
+* **BEGIN.** The stop conditions (`stop_flags()`) are the target, `max_generations`, a restart
+  criterion with `restart_strategy` STOP, and the budget (below); the run ends only once
+  (`ended`). The swap of `pop` and `old_pop` is a swap of the buffers, no copy. At a restart the
+  restart strategy gives the step size of the new run (IPOP and BIPOP also set λ and μ), and
+  `Parameters::begin_restart` ends the run.
+* **END.** `dispatch` passed the value to `Parameters::tell_center_of_mass`, which records the run
+  in `stats.centers`; `break_conditions()` now holds, and `advance()` returns `true`.
+* **RESTART.** The center's value started the update of the repelling archive
+  (`tell_center_of_mass` calls `Repelling::begin_update`, which calls `on_restart`). Each
+  hill-valley point depends on the value of the one before (`Repelling::answer`, which calls
+  `on_shared_basin` and, after the last test, `on_update_end`). Then `next` becomes SAMPLE and
+  `finish_restart` runs: `fit_lambda_to_budget`, `Sampler::reset`, `Weights::init`, new `pop` and
+  `old_pop`, a new `mutation` (`mutation::get`), `Adaptation::restart` and `start_from` (C0), the
+  center placement, and `Criteria::reset` (each criterion's `on_reset`).
+* **SAMPLE.** `begin_population` sets `pop.n` = λ, starts a new block of orthogonal samples
+  (`Sampler::begin_generation`), samples the step sizes of the individuals (`pop.S`), computes the
+  threshold of threshold convergence, calls `Repelling::prepare_sampling` and then the hook
+  `on_population_begin`. The first batch is queued by `queue_population_batch`, TPA's points by
+  `queue_extra_points`. A gradient can now be injected (`gradient_open`).
+* **POPULATION.** Only sequential selection has more than one batch.
+* **SELECT.** Elitism appends the parents; the pool is sorted (with pairwise selection, the winners
+  of the mirrored pairs first) and cut to λ; the success of the generation goes into `stats`.
+* **UPDATE.** `next` becomes BEGIN first. `Parameters::adapt` calls `Adaptation::adapt_evolution_paths`,
+  `mutation::Strategy::adapt`, `Adaptation::adapt_matrix` and `Criteria::update`. `advance()` returns
+  `true`: the generation is complete.
 
 How the batch is sampled (`mutation::Strategy::sample_batch`) and where the data of a generation
 lives is on the [overview page](index.md#one-generation-end-to-end).
@@ -94,7 +122,8 @@ sequenceDiagram
 
 ### The budget
 
-A run never exceeds its budget. The checks reserve, besides λ, two kinds of points: the points
+A run does not exceed its budget, as long as the caller stops when `break_conditions()` holds, as
+`run()` does (what `ask()` and `step()` do after the stop is the subject of #204). The checks reserve, besides λ, two kinds of points: the points
 that a generation evaluates besides its population, at most (`Parameters::reserved_points()`, which
 is `mutation->n_extra_points()`: TPA's two), and one evaluation for the center of mass that ends the
 run. TPA's points are reserved in every generation, also in one that does not evaluate them (#179):
@@ -126,10 +155,18 @@ Every way of running the optimizer goes through `advance()` and `answer()`:
 
 So the ways of running differ only in who calls the objective. What keeps the results identical:
 
-* **Every random draw happens inside `advance()`**, in one code path for every driver: the samples
-  at SAMPLE and POPULATION, the restart strategy at BEGIN (BIPOP), the center placement at RESTART.
+* **Every random draw happens in code that every driver runs, in the same order**:
+  * the steps of `advance()`: the samples at SAMPLE and POPULATION (with the bound correction of
+    TPA's points), the restart strategy at BEGIN (BIPOP), the center placement at RESTART;
+  * `inject_gradient()`, between `ask()` and `tell()`: it draws when COTN or UNIFORM_RESAMPLE moves
+    the gradient point into the box (`BoundCorrection::correct_point`). `step()` and `mutate()` call
+    it through `offer_gradient` at the moment an ask–tell caller does, before the first batch is
+    evaluated;
+  * the constructors, once: the Sobol and Halton samplers and `FastGaussian` draw when they are
+    created.
+
   `answer()` and the modules it calls draw nothing. The order of the draws therefore depends only on
-  the steps.
+  the steps, not on who evaluates. What breaks this is code that only one driver runs.
 * **Evaluations are counted in one place**, `answer()`, before a module gets the values: every
   budget check sees the same count.
 * **`tell(f, X)` replaces only the points that differ** from the asked ones, by an exact comparison
@@ -177,7 +214,8 @@ values takes three changes, two of them in `ModularCMAES`:
    the modules exist). A module with a variable number of points checks
    `Parameters::restart_fits()`, or a check of its own, before each point.
 
-The module draws its random numbers when it computes its points, inside `advance()`. It keeps the
+The module draws its random numbers when it computes its points, in its step of `advance()`, never
+when the values arrive or in code that only one driver runs. It keeps the
 state it needs between queuing and receiving the values in members that are saved (see
 [Saving and resuming runs](serialization.md)): a run can be pickled between `ask()` and `tell()`.
 
@@ -210,7 +248,7 @@ it runs:
 | driver | what it runs | when only this driver differs, look at |
 |---|---|---|
 | `step` | `step()`: the C++ loop over `ask()`, `evaluate()`, `tell()` | `ModularCMAES::step`, `evaluate`, `offer_gradient` |
-| `asktell` | `ask()` and `tell(f)` from Python | the conversions in `bindings/parameters.cpp` (`to_values`) |
+| `asktell` | `ask()` and `tell(f)` from Python | the `tell` wrapper in `bindings/parameters.cpp` (its branch without `X`) and the driver loop (`run_generation` in `tests/golden.py`); `to_values` too, unless `vectorized` passes, which uses it as well |
 | `asktell_points` | `tell(f, X)` with the asked points | the comparison in `Strategy::tell_batch`, the conversion of `X` (`to_points`): a point that changed in its last bit is injected |
 | `vectorized` | `step(f, vectorized=True)` | `step_with` in `bindings/parameters.cpp`, which repeats `ModularCMAES::step` |
 | `steps` | `mutate()`, `select()`, `recombine()`, `adapt()` | code in a `case` of `advance()` instead of in the functions the 1.x steps call; `steps_skipped` |
@@ -228,7 +266,14 @@ When every driver differs, the change altered the results: see [The test tiers](
 
 ### More evaluations than the budget
 
-A module's points that the budget checks do not reserve: a fixed number that is not in
-`reserved_points()`, or a variable number without a check of `restart_fits()`. The tests
+Two causes:
+
+* **The caller went on after the stop**: `ask()` or `step()` after `break_conditions()` holds runs
+  another generation (#204).
+* **A module's points that the budget checks do not reserve**: a fixed number that is not in
+  `reserved_points()` (and the check of the first generation in `Settings::require_consistent`), or
+  a variable number without a check of `restart_fits()`.
+
+The tests
 `test_run_never_exceeds_the_budget` (`tests/test_c_robustness.py`) and the budget tests of
 `tests/test_c_fixes.py` (TPA, restarts, repelling) check this.

@@ -29,10 +29,12 @@ The list of runs (`make_runs()`, 271 runs):
 | `constants` | the process-wide `constants` (`use_box_muller`, `cache_samples`, `clip_sigma`) |
 
 The options come from `get_all_module_options()`, and `pairwise_configs` is a greedy cover computed
-from them. **Adding an option to an enum of `Modules` therefore changes the covering set**, and so
-the `pair` runs, even when no existing configuration changes its results. That is why a new enum
-value is appended last (the existing values keep their numbers) and why the fixtures are
-regenerated for it.
+from them. **Each fixture stores its list of runs**, with each configuration by the names of its
+options, and `check` runs that stored list. A new option of a `Modules` enum therefore changes no
+stored run: the old fixture must still pass in full, and it is checked before the fixtures are
+regenerated. `write` computes the list again, so the regenerated fixture has new `one/` runs and a
+new `pair/` set (most `pair/` ids then name another configuration). A new value is appended last so
+that the existing values keep their numbers, which the saved state stores (`io(Modules)`).
 
 **Five drivers** run a generation in different ways, and all must give the trajectory of the
 fixture: `step`, `asktell`, `asktell_points` (`tell(f, X)` with the asked points), `vectorized` and
@@ -67,7 +69,7 @@ docstring and its constants.
     | file | checks |
     |---|---|
     | `test_c_golden.py` | the golden check with every driver, in a fresh interpreter |
-    | `test_c_pickle.py`, `test_c_state_format.py` | saving and loading; the states of format 1 |
+    | `test_c_pickle.py`, `test_c_state_format.py` | saving and loading (with `TestResumeGoldenSubset`, a subset of the resume check without a fixture); the states of format 1 |
     | `test_c_ask_tell.py` | what `ask()` returns, errors, exceptions in a module |
     | `test_c_robustness.py`, `test_c_fixes.py`, `test_c_regressions.py` | invalid settings, the budget, the bugs fixed in 2.0 |
     | `test_c_stubs.py`, `test_c_api_dump.py` | every bound name has a docstring; the API against 1.x (see [The bindings](bindings.md)) |
@@ -92,10 +94,11 @@ the blocks of one page in order, in one namespace. A block right after the comme
 
 ```text
 python -m tests.golden check --drivers all      # every driver against this platform's fixture
-python -m tests.golden check --drivers resume   # the resume drivers (not run by the unit tests)
+python -m tests.golden check --drivers resume   # the resume drivers (the unit tests run a subset)
 ```
 
-On an Apple M-series laptop the first takes under a minute, the second about five minutes. `--only <text>`
+On an Apple M-series laptop the first takes under a minute, the second about five minutes. Without
+a fixture for the toolchain, both print `SKIP` and exit 0. `--only <text>`
 checks the runs whose id contains the text.
 
 Without a fixture for your toolchain, write one from the commit before the change and compare
@@ -113,6 +116,7 @@ never regenerated to make a test pass.
     git worktree add ../master origin/master
     uv venv ../master-venv
     uv pip install --python ../master-venv/bin/python ../master ioh   # not editable
+    uv pip install --python .venv/bin/python ioh                      # the branch's venv
     ../master-venv/bin/python -I tests/statistical.py run --output old.json
     .venv/bin/python -I tests/statistical.py run --output new.json
     .venv/bin/python -I tests/statistical.py compare old.json new.json
@@ -127,10 +131,28 @@ never regenerated to make a test pass.
 
 2. **The three fixtures**, each from the branch:
     * **darwin**: `python -m tests.golden write` on macOS.
-    * **linux gcc 13**: in `docker run --platform linux/amd64 ubuntu:24.04`. Install the package
-      from a tarball of `git ls-files`, copy `tests/` to a separate directory, and run
-      `python -m tests.golden write --fixture ...` there. The container has no git: set
-      `generated_from_commit` by hand, or set `MODCMA_GOLDEN_COMMIT` before writing.
+    * **linux gcc 13**: in a container of Ubuntu 24.04, from the checkout of the branch:
+
+        ```bash
+        mkdir -p golden-out
+        git ls-files -z | tar --null -czf golden-out/src.tgz -T -
+        docker run --rm --platform linux/amd64 -v "$PWD/golden-out:/out" \
+          -e MODCMA_GOLDEN_COMMIT="$(git rev-parse --short HEAD)" ubuntu:24.04 bash -c '
+          set -e
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq && apt-get install -y -qq python3 python3-venv python3-dev g++
+          mkdir /src /work && tar -xzf /out/src.tgz -C /src
+          python3 -m venv /venv && /venv/bin/pip install -q /src
+          cp -r /src/tests /work/tests && cd /work
+          name=$(/venv/bin/python -c "from tests import golden; print(golden.platform_name())")
+          /venv/bin/python -m tests.golden write --fixture "/out/$name.json"'
+        cp golden-out/linux-x86_64-gcc13.3.0-glibc2.39.json tests/data/golden/
+        ```
+
+        The package is installed from the tracked files only (no build directory, no editable
+        install), and `tests/` runs from a directory without `modcma/`, so that the installed
+        package is imported. The container has no git: `MODCMA_GOLDEN_COMMIT` sets
+        `generated_from_commit`. The fixture leaves the container through the mounted directory.
     * **linux gcc 15**: the CI artifact `golden-fixture-ubuntu-latest` of the PR's Unittest
       workflow (the job with Python 3.12 writes it); see [CI and the release](ci-release.md).
 
@@ -165,9 +187,10 @@ MISMATCH pair/017/rastrigin/d5 [asktell]: first differs at generation <= 30: exp
    another commit: check `generated_from_commit`). One driver only: see
    [The generation and ask–tell](generation.md#a-golden-run-differs-in-one-driver-only). A resume
    driver only: see [Saving and resuming runs](serialization.md#a-resumed-run-differs).
-2. **Which runs fail?** The run ids name what they test. Only `pair` runs after a new enum value:
-   the covering set changed, as expected. Only runs with one module: that module.
-3. **Which generation?** The checkpoint is the first of 10 generations that differ.
+2. **Which runs fail?** The run ids name what they test: runs with one module point to that
+   module. A failing `pair` run is a real change too, also after a new enum value: `check` runs the
+   configurations stored in the fixture.
+3. **Which generation?** The first difference is in the 10 generations up to the checkpoint named.
    `--only <id>` reruns one run. To find the exact generation, compare the trajectory of the run
    on the commit before and on the branch, generation by generation (`execute()` in
    `tests/golden.py` builds the run from its entry in the fixture).

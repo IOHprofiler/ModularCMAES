@@ -16,7 +16,9 @@ python -m unittest discover -s tests -t .  # the Python tests
 ```
 
 After a change to the C++ code, run `python -m pip install --no-build-isolation -e .` again: it
-recompiles only what changed.
+recompiles only what changed. It needs the build requirements of `pyproject.toml` in the
+environment, which the first install does not leave there:
+`python -m pip install scikit-build-core "nanobind==3.1.0"` once, as CI does.
 
 The C++ library, its unit tests and the benchmark harness build with CMake:
 
@@ -78,9 +80,12 @@ an overview of the layers, the objects and one generation.
 ## Rules that hold for every change
 
 * **The golden fixtures are never regenerated to make a test pass.**
-  * Regenerate them only from the commit before the change, on the same machine, with the
-    maintainer's approval.
+  * A change that changes results regenerates them from its branch, after the statistical
+    comparison, with the maintainer's approval.
   * The pull request gives the reason.
+* **A methodological choice is the maintainer's**: a new default (a constant, a default option),
+  which paper to follow, a change of what a module does. Raise it as an issue with the `decision`
+  label and a recommendation.
 * **Ask-tell gives the same results as `run()`**, bit for bit, for every module. A new module that
   needs evaluations of its own does them as a phase of the generation, as TPA does.
 * **A new module is off by default**, and leaves the results of every existing configuration
@@ -100,8 +105,9 @@ No module calls the objective, and no module queues points itself. `ModularCMAES
 `answer()` counts every evaluation and passes the values to the module, by the source of each
 request (`dispatch()`). A module that evaluates needs a source, a call at its step in `advance()`,
 and its points in the budget checks (`Parameters::reserved_points()`, or `restart_fits()` before
-each point). Every random draw happens inside `advance()`, in one code path for every way of
-running the optimizer: that keeps ask–tell identical to `run()`. The steps, the sources, the budget
+each point). Every random draw happens in code that every way of running the optimizer runs, in
+the same order (the steps of `advance()`, `inject_gradient()`, the constructors), never in code
+that only one of them runs: that keeps ask–tell identical to `run()`. The steps, the sources, the budget
 and how to add such a module are on the page
 [the generation and ask–tell](https://modularcmaes.readthedocs.io/en/latest/maintainers/generation/).
 
