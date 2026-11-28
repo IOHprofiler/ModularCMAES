@@ -28,7 +28,10 @@ message that starts with `Settings:`, a `ValueError` in Python.
 
 A few checks live where the information is: `Settings::set_C0` checks C0 (and the constructor of
 `Parameters` checks it again, since C++ code can assign the field directly);
-`mapping::CoordinateMapping` reports an index of an integer variable that is out of range.
+`mapping::CoordinateMapping` reports an index of an integer variable that is out of range;
+`Parameters::resize_population` rejects μ < 1 or μ > λ (the Python setters of `Parameters.mu`
+and `lamb` call it, #212); `require_consistent` also rejects `sampler=SOBOL` above d = 1111, the
+table of the Sobol sequence (#199).
 
 ### What is adjusted
 

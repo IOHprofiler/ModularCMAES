@@ -59,10 +59,13 @@ so one optimizer must not be shared between threads.
 
 The user-facing API stays source-compatible with 1.x. A renamed name keeps an alias that warns; a
 removed name raises an error that says what to use instead. The aliases in the bindings use
-`warn_deprecated` in four forms: a property (`selection.Strategy.elitsm`), a module `__getattr__`
+`warn_deprecated` in four forms: a property (`selection.Strategy.elitsm`, and
+`Modules.repelling_restart`, which maps to `repelling_type`, #195), a module `__getattr__`
 (`selection.Elitsm`), a forwarding function (`repelling.euclidian`), and an extra `__init__`
 overload with an old keyword (`SequentialSelection(seq_cuttoff_factor=...)`). In Python,
-`modcma/c_maes/utils.py` forwards the old helpers with a warning, and `modcma/__init__.py` raises
+`modcma/c_maes/utils.py` forwards the old helpers with a warning, `set_module` (and so
+`settings_from_dict`, `fmin`) accepts `repelling_restart` with a warning at the first frame outside
+the package (`_warn_deprecated`), and `modcma/__init__.py` raises
 for the names of the removed pure-Python implementation (`_REMOVED`). `tests/test_c_deprecated.py`
 checks each warning and that it points at the caller.
 
@@ -82,8 +85,9 @@ and each enum value too. `tests/test_c_stubs.py` parses the committed stubs and 
 class, function and attribute without one.
 
 **The API comparison**: `tests/api_dump.py` records every name, argument and default of the
-extension; the reference `tests/data/api/pybind11.json` is the API of 1.x (the pybind11 API of
-commit 41f7544, before the port). `python -m tests.api_dump compare` reports what the extension
+extension; the reference `tests/data/api/pybind11.json` is the API of the release 1.2.0 (the
+dump of its wheel from PyPI, #195; before #195 it was the pybind11 API of commit 41f7544, 46
+commits after the release). `python -m tests.api_dump compare` reports what the extension
 lacks: a missing name, a property that became read-only, an overload that no current overload
 accepts, missing enum members. Additions are allowed. An accepted difference goes into the dict
 `ACCEPTED` in `tests/api_dump.py`, keyed by the exact message, with the reason: `"internal: ..."`
@@ -95,8 +99,10 @@ occurs.
 
 ### Bind a member of an existing class
 
-1. `.def_rw("name", &Class::name, "docstring")` for a plain member; `def_prop_rw` with
-   `bool_getter`/`bool_setter` for a bool; `def_ro` (with `nb::name("name")`, so that errors name
+1. `.def_rw("name", &Class::name, "docstring")` for a plain member; `def_prop_rw` with a setter
+   that keeps the object consistent for a member that others depend on (`Parameters.mu` and
+   `lamb` call `resize_population`, #212); `def_prop_rw` with `bool_getter`/`bool_setter` for a
+   bool; `def_ro` (with `nb::name("name")`, so that errors name
    the field) for one that must not be assigned.
 2. Rebuild (`uv pip install --python .venv/bin/python -e .`), run `python tools/gen_stubs.py`, and
    commit the stubs with the change.
