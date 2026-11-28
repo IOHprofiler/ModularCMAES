@@ -615,9 +615,10 @@ void define_parameters(nb::module_ &main)
         .def_rw("cmu",
                 &Weights::cmu,
                 "The learning rate of the rank-mu update of the matrix.\n\n"
-                "Default min(1 - c1, acov (mueff - 2 + 1 / mueff) / ((d + 2)^2 + acov mueff / "
-                "2)), as `cmaes` 0.13 (Hansen, arXiv:1604.00772v2, Table 1, Eq. (58), and pycma "
-                "add 1/4 to mueff - 2 + 1 / mueff); for SEPARABLE pycma's separable rate min(1 - "
+                "Default min(1 - c1, acov (1/4 + mueff + 1 / mueff - 2) / ((d + 2)^2 + acov "
+                "mueff / 2)) (Hansen, arXiv:1604.00772v2, Table 1, Eq. (58); pycma 4.6, whose "
+                "rankmu_offset is the 1/4). Before 2.0 the 1/4 was missing, as in `cmaes` 0.13 "
+                "(#205). For SEPARABLE pycma's separable rate min(1 - "
                 "c1, (0.25 + mueff + 1 / mueff - 2) / (d + 4 sqrt(d) + mueff / 2)) (cmu_sep of "
                 "CMA_diagonal, pycma 4.6.0), so that c1 + cmu <= 1; 2 / (d^2 + 6) for lambda0 = "
                 "1.")
@@ -933,7 +934,8 @@ void define_parameters(nb::module_ &main)
             "dim) / (dim + 4 + 2 mueff / dim) (see Weights.cc).\n"
             "cmu : float, optional\n"
             "    The learning rate of the rank-mu update, in [0, 1]. Default min(1 - c1, acov "
-            "(mueff - 2 + 1 / mueff) / ((dim + 2)^2 + acov mueff / 2)) (see Weights.cmu).\n"
+            "(1/4 + mueff + 1 / mueff - 2) / ((dim + 2)^2 + acov mueff / 2)) (see "
+            "Weights.cmu).\n"
             "c1 : float, optional\n"
             "    The learning rate of the rank-one update, in [0, 1]; with cmu, c1 + cmu <= 1. "
             "Default acov / ((dim + 1.3)^2 + mueff) (see Weights.c1).\n"
