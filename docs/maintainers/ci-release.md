@@ -28,9 +28,10 @@ The matrix of `build` depends on the branch; the comment above it explains why:
 | master | Linux, macOS, Windows | 3.10 to 3.14, and 3.14t on Linux and macOS |
 | pull request | Linux, Windows, and one macOS job (3.12) | 3.10, 3.12, 3.14, and 3.14t on Linux |
 
-The macOS job on pull requests comes from the `include:` entry of the matrix. Its commit (aa3b1fe)
-calls it temporary, to measure the compile cache on macOS. The comment above the matrix says that
-macOS is checked locally on a branch; that holds for every Python version but 3.12.
+The macOS job on pull requests comes from the `include:` entry of the matrix; its commit (aa3b1fe)
+added it to measure the compile cache on macOS. The comment above the matrix and `CLAUDE.md`
+describe the pull requests without it ("macOS is checked locally"). Whether the job stays is open,
+for the maintainer to decide; until then, check macOS locally.
 
 **The compile cache** is sccache, stored in the GitHub Actions cache: the jobs set
 `CMAKE_C_COMPILER_LAUNCHER` and `CMAKE_CXX_COMPILER_LAUNCHER` to `sccache`, so a job compiles only
@@ -110,7 +111,7 @@ The checklist is issue #93. Its steps, in order:
 
 * **`build`**: open the job's log at the step "Test with coverage". A failure on one operating
   system only is often a toolchain difference: Windows uses MSVC (built with Ninja), macOS Apple
-  clang. macOS runs on pull requests only with 3.12: check the other versions locally.
+  clang. Check macOS locally (see the matrix above).
 * **`cpp`**: a C++ test prints `file:line: CHECK failed: ...`; the LAPACK half runs the same tests
   with LAPACK linked, so a failure only there is in the LAPACK path.
 * **`docs`**: `gen_docs.py --check` fails when the option tables of the guide are stale: run

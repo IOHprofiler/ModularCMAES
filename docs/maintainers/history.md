@@ -29,8 +29,14 @@ where each kind of reference leads, and how to get from a line of code to the di
 | `WP9`–`WP22` | planned work, moved to issues | |
 
 The file has a table that maps the F-numbers to issues. Read an F-number together with the issue
-next to it in the comment: a later review round of an issue numbered its own findings, so
-`F30` means one thing in `dev/overhaul-2.0.md` and another in `#76, F30` (`src/sampling.cpp`).
+next to it in the comment, because a later review round of an issue numbered its own findings.
+
+!!! warning "F30 has two meanings"
+    In `dev/overhaul-2.0.md`, F30 is the budget check of a restart (fixed in 2.0.0:
+    `Parameters::fit_lambda_to_budget`, `restart_fits`). In the comment "(#76, F30; ...)" in
+    `src/sampling.cpp` (and "(#76, F30)" in `src/functions.cpp`), F30 is a finding of the third
+    review round of #76: the signs of a QR decomposition that were not corrected, which biased the
+    orthogonal samples.
 
 In the code (`include/`, `src/`, `bindings/`), issue numbers are by far the most common references;
 the codes that appear are mostly F-numbers, a few B-, D- and T-codes, and no WP-code. The T- and

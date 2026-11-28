@@ -33,13 +33,15 @@ what to do when a check fails is in `docs/maintainers/` (start with `docs/mainta
   * `research`.
 * **Board fields:**
   * Status: Backlog → Ready → In progress → In review → Done;
-  * Kind;
+  * Kind: bug, framework, module, docs, research, decision (the labels above, and `docs` for
+    documentation);
   * Release: 2.0.0 or 2.x;
   * Size: S, M, L, XL.
 * **Keep the board current.** Move the card to In progress when you start, to In review when the
   PR is open, and to Done when it is merged. A new finding becomes an issue on the board with all
   four fields set; do not just mention it in a PR. The project id is `PVT_kwDOAp7Dkc4BtJmG`;
-  `gh project field-list 10 --owner IOHprofiler` lists the field and option ids.
+  `gh project field-list 10 --owner IOHprofiler` lists the field and option ids; it uses GraphQL,
+  and the REST call `gh api orgs/IOHprofiler/projectsV2/10/fields` gives the same.
 * `dev/overhaul-2.0.md` is the frozen record of the 2.0 overhaul. Code comments cite its sections
   (T0.1, WP3, F2, ...). Do not add new tasks there. What the codes mean, and how to get from a
   comment to its issue and PR: `docs/maintainers/history.md`.
@@ -116,8 +118,8 @@ what to do when a check fails is in `docs/maintainers/` (start with `docs/mainta
 * **Performance:** a change in the hot path reports `modcma_bench` before and after (min of at
   least 5 repetitions).
 * **CI:**
-  * Linux and Windows run on every PR; macOS runs on a PR with Python 3.12 only, the other versions
-    on `master`. Check macOS locally.
+  * Linux and Windows run on every PR. macOS runs only on `master` and releases, so check macOS
+    locally.
   * GitHub's GraphQL API sometimes returns 503; use `gh api` (REST) and retry.
   * The workflows, their jobs and the release: `docs/maintainers/ci-release.md`.
 
