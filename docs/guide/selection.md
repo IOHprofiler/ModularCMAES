@@ -27,9 +27,12 @@ average. The modules of this page change which points are selected and how they 
   point that improves on the best of the previous generation, from the µ-th point on (with
   `PAIRWISE`, after complete pairs: from the µ-th point on, rounded up to even) (Brockhoff et al.
   2010; the framework paper); `seq_cutoff_factor` scales µ. Before 2.0, from the (µ + 1)-th point
-  on, and with `PAIRWISE` from the (2µ + 2)-th (#197); the updates
-  use the evaluated points. Saves evaluations when improvements are easy to find, typically with
-  mirrored sampling.
+  on, and with `PAIRWISE` from the (2µ + 2)-th (#197); the updates use the evaluated points.
+  Saves evaluations when improvements are easy to find, typically with mirrored sampling. With
+  `PAIRWISE` a generation stopped after µ points has only µ/2 winners, so the µ recombined points
+  include losers of their pairs
+  ([compatibility](compatibility.md#combinations-that-change-the-meaning-of-an-option)); with
+  `ssa=SA`, see [combinations to avoid](compatibility.md#combinations-to-avoid).
 * Pairwise selection with mirrored sampling: `mirrored=PAIRWISE` ([sampling](sampling.md)).
 
 The number of parents µ and the population size λ are [settings](settings.md) (`mu0`, `lambda0`);

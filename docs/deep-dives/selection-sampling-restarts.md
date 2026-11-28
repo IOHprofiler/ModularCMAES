@@ -92,7 +92,14 @@ Until #197 a generation had at least µ + 1 points (the stopping point had the i
 first point. Two modules need a second point: `TPA_INPLACE` (its test pair is completed first, see
 [compatibility](../guide/compatibility.md)) and `FlatFitness` (a generation of one point is not
 flat). With `UTILITY` weights the one utility of a population of one is 0, so such a generation
-leaves the mean and the matrix as they are.
+leaves the mean where it is.
+
+A generation that stops after exactly µ points selects all of them. With `PAIRWISE` only µ/2 of
+them are winners, so the recombination includes losers of their pairs with positive weights
+(before #197 the µ selected points were always winners). `SA` loses its signal in such a
+generation: σ is multiplied by the weighted over the plain geometric mean of the same step sizes,
+and sequential selection with `SA` solves far fewer runs
+([combinations to avoid](../guide/compatibility.md#combinations-to-avoid)).
 
 Before 2.0 the reference was the best of all runs, so after a restart the rule hardly
 triggered.
