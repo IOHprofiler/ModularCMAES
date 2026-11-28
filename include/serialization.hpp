@@ -34,7 +34,8 @@
  *    that loads it;
  *  - the global generator (rng::set_seed): an object that draws from it still does after loading,
  *    from its state in the loading process;
- *  - the points of the Sobol sampler, which are computed again when it is loaded;
+ *  - the points of the Sobol sampler, which are computed again when it is loaded (at most
+ *    constants::cache_max_doubles numbers of the loading process, or cache_min_samples points);
  *  - buffers that are overwritten before they are read (documented in serialization.cpp).
  *
  * The format is binary and versioned: a magic number, format_version, the kind of object, the
