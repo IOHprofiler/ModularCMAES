@@ -34,23 +34,40 @@ void ThresholdConvergence::apply(Eigen::Ref<Vector> z, Eigen::Ref<Vector> y, con
     }
 }
 
+/**
+ * The least number of evaluated individuals after which sequential selection can stop a
+ * population: floor(mu * seq_cutoff_factor), at least 1. The framework paper (de Nobel et al.,
+ * main.tex:297) ends a generation "as soon at least mu solutions have been evaluated and an
+ * improvement over the previous generation has been observed". Brockhoff et al. (2010, Mirrored
+ * Sampling and Sequential Selection for Evolution Strategies, PPSN XI, Sec. 2 and Fig. 1) conclude
+ * the iteration of the (1, lambda)-ES "immediately if one offspring is better than its parent",
+ * which can be the first one; they keep mu = 1 with sequential selection. It was one more,
+ * i >= mu (0-based), from 1.x on (#197).
+ */
+static size_t least_evaluated(const size_t mu, const Float seq_cutoff_factor)
+{
+    return std::max<size_t>(1, static_cast<size_t>(static_cast<Float>(mu) * seq_cutoff_factor));
+}
+
 bool SequentialSelection::break_conditions(const size_t i,
                                            const Float f,
                                            Float fopt,
                                            const parameters::Mirror &m,
                                            const size_t mu)
 {
-    const size_t seq_cutoff = static_cast<size_t>(mu * seq_cutoff_factor);
-    // With pairwise mirroring only stop after a complete pair (i odd: individuals 0..i are pairs)
-    return (f < fopt) and (i >= seq_cutoff) and (m != parameters::Mirror::PAIRWISE or i % 2 == 1);
+    // With pairwise mirroring only stop after a complete pair (i odd: individuals 0..i are pairs):
+    // the count is rounded up to even, mu or mu + 1. The factor was at least 2 with PAIRWISE, so a
+    // population had at least 2 mu + 2 individuals, and with the default mu = lambda / 2 none
+    // stopped early (#197)
+    return (f < fopt) and (i + 1 >= least_evaluated(mu, seq_cutoff_factor)) and
+           (m != parameters::Mirror::PAIRWISE or i % 2 == 1);
 }
 
 size_t SequentialSelection::first_stop(const size_t i,
                                        const parameters::Mirror &m,
                                        const size_t mu) const
 {
-    const size_t seq_cutoff = static_cast<size_t>(mu * seq_cutoff_factor);
-    const size_t first = std::max(i, seq_cutoff);
+    const size_t first = std::max(i, least_evaluated(mu, seq_cutoff_factor) - 1);
     return (m == parameters::Mirror::PAIRWISE && first % 2 == 0) ? first + 1 : first;
 }
 
@@ -232,7 +249,10 @@ bool Strategy::rejected(const Eigen::Index i,
 
 size_t Strategy::first_stop(const size_t i, const parameters::Parameters &p) const
 {
-    return sq->first_stop(i, p.settings.modules.mirrored, p.mu);
+    // Not within a pair of the step-size adaptation (TPA_INPLACE's test points, individuals 0 and
+    // 1): with mu = 1 sequential selection could stop after individual 0 (#197)
+    const size_t stop = sq->first_stop(i, p.settings.modules.mirrored, p.mu);
+    return stop < p.pop.n && special_pair(static_cast<Eigen::Index>(stop)) ? stop + 1 : stop;
 }
 
 bool Strategy::evaluated(const Eigen::Index i, const Float f, parameters::Parameters &p)
@@ -242,7 +262,10 @@ bool Strategy::evaluated(const Eigen::Index i, const Float f, parameters::Parame
     // generation (old_pop is sorted); in the first generation of a run there is none (-inf)
     const Float reference = p.old_pop.n_finite() != 0 ? p.old_pop.f(0)
                                                         : -std::numeric_limits<Float>::infinity();
-    if (sq->break_conditions(i, p.pop.f(i), reference, p.settings.modules.mirrored, p.mu))
+    // Never between the two points of a pair of the step-size adaptation (TPA_INPLACE's test
+    // points): its update needs both (first_stop)
+    if (!special_pair(i) &&
+        sq->break_conditions(i, p.pop.f(i), reference, p.settings.modules.mirrored, p.mu))
     {
         // Sequential selection: the population is individuals 0..i. The columns after i keep
         // their (stale) contents but are no longer part of it; the weights of the updates are

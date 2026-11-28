@@ -76,13 +76,23 @@ its mean did not move (#179).
 
 ## Sequential selection
 
-A generation stops at the first point that is better than the best of the previous generation
-(Brockhoff et al. 2010; the framework paper), but only after more than µ points: the point that
-stops it has the index i ≥ µ (0-based; `seq_cutoff_factor` = 1), so a generation has at least µ + 1
-points (the framework paper says at least µ, #197). With pairwise selection the factor is at least 2
-and the stop falls after a complete pair: with the default µ = λ/2 a generation is never stopped
-early ([compatibility](../guide/compatibility.md)). The first generation of a run has no previous
-generation and is evaluated completely.
+A generation stops at the first point that is better than the best of the previous generation,
+once at least µ points are evaluated (⌊µ · `seq_cutoff_factor`⌋, factor 1 by default): the
+framework paper (main.tex:297) ends the loop "as soon at least µ solutions have been evaluated and
+an improvement over the previous generation has been observed". Brockhoff et al. (2010, Sec. 2 and
+Fig. 1) conclude the iteration of the (1, λ)-ES "immediately if one offspring is better than its
+parent", which can be the first offspring; they keep µ = 1 with sequential selection. With
+pairwise selection the stop falls after a complete pair, so the count is rounded up to even: µ
+points if µ is even, µ + 1 if it is odd. The first generation of a run has no previous generation
+and is evaluated completely.
+
+Until #197 a generation had at least µ + 1 points (the stopping point had the index i ≥ µ, as in
+1.x), and with pairwise selection the factor was at least 2, so at least 2µ + 2: with the default
+µ = λ/2 such a generation was never stopped early. With µ = 1 a generation can now stop after its
+first point. Two modules need a second point: `TPA_INPLACE` (its test pair is completed first, see
+[compatibility](../guide/compatibility.md)) and `FlatFitness` (a generation of one point is not
+flat). With `UTILITY` weights the one utility of a population of one is 0, so such a generation
+leaves the mean and the matrix as they are.
 
 Before 2.0 the reference was the best of all runs, so after a restart the rule hardly
 triggered.

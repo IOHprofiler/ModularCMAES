@@ -31,7 +31,7 @@ change of λ to or from 1 when it is created ([settings](settings.md#changing-th
 | `ssa=SA` or `LPXNES` | sampled step sizes (`sample_sigma`) are always on |
 | `weights=UTILITY` | `active` on (the utilities of the worse half are negative; every matrix update uses all of them) |
 | `matrix_adaptation=NATURAL_GRADIENT` with `active` and the default weights | `weights=UTILITY`: xNES's active form (CMA-ES's negative weights broke it) |
-| `mirrored=PAIRWISE` with `sequential_selection` | the generation stops only after complete pairs, after 2µ + 2 points at the earliest (µ + 1 without `PAIRWISE`) |
+| `mirrored=PAIRWISE` with `sequential_selection` | the generation stops only after complete pairs: after µ points at the earliest, rounded up to even (µ without `PAIRWISE`). Before 2.0, after 2µ + 2 (µ + 1), so that with the default µ = λ/2 it never stopped (#197) |
 | `matrix_adaptation=NATURAL_GRADIENT` | `cc`, the learning rate of A, is xNES's η_B/2; with `ssa=XNES` also `cs` is xNES's η_σ. The other step-size rules keep their own `cs` (#72) |
 | `ssa=LPXNES` | `cs` = min(1, 9µ_eff/(10√d)): Krause et al.'s rate, capped at 1 by modcma (above 1 the update overshoots; 1.29 at d = 2) (#72) |
 | a `cs` above 1 (`XNES` with a large λ: 13.8 at d = 2, λ = 100) | the path p_σ (h_σ, MATRIX's rank-one update) has the rate 1, the current step (`Weights.cs_path`); with `cs` above 2 it became NaN (#72) |
@@ -51,7 +51,7 @@ change of λ to or from 1 when it is created ([settings](settings.md#changing-th
 | `center_placement` | without restarts (as for repelling): it only places restarts, the first run starts at `x0` (or the center of the bounds). `X0` and `CENTER` coincide without `x0`, `ZERO` and `CENTER` for a symmetric box |
 | `NOVELTY_WEIGHTED`, `MAXIMIN_TABOO` | without repelling restarts (empty archive): they are `UNIFORM` |
 | `sample_sigma=False` | with `ssa=SA` or `LPXNES` (forced on) |
-| `sequential_selection` | with `PAIRWISE` and the default µ = λ/2 (its earliest stop, after 2µ + 2 points, is past the whole generation); with λ = 1 |
+| `sequential_selection` | when its earliest stop, after µ points (with `PAIRWISE` rounded up to even), is the whole generation (µ = λ; with `PAIRWISE` also µ = λ − 1, as for λ = 2); with λ = 1 |
 | `weights`, `elitist`, `ssa`, IPOP/BIPOP, `mirrored=PAIRWISE` | with λ = 1 (overridden) |
 | `mirrored=MIRRORED` | with λ = 1: the pairs are formed within a generation, and its one individual is unpaired |
 | `fast_sampling` | with a sampler other than `UNIFORM` + `GAUSSIAN` |
@@ -141,8 +141,9 @@ algorithms.
   shift, from the second generation of a run on.
   * With `MIRRORED` and `PAIRWISE` they are the first pair. With `PAIRWISE` the worse of them is
     not ranked for the update, but the rank difference reads the values of all offspring, as pycma.
-  * Sequential selection cannot stop a generation before both are evaluated (its earliest stop is
-    after µ + 1 ≥ 2 points); the ranks are then among the evaluated offspring.
+  * Sequential selection cannot stop a generation before both are evaluated: with µ = 1 its
+    earliest stop, after µ points, would fall between them, and is moved after the pair (#197).
+    The ranks are then among the evaluated offspring.
   * With orthogonal sampling the first draw of the block gives the length of the pair, and the
     pair is not orthogonal to the other samples.
   * With sampled step sizes (`sample_sigma`) the second point takes the step size of the first.

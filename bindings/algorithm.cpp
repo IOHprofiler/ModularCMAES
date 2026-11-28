@@ -1888,10 +1888,14 @@ void define_mutation(nb::module_ &main)
         "generation (`Modules.sequential_selection`).\n\n"
         "The population is cut after individual i (0-based) when its objective value is better "
         "than the best of the previous generation (in the first generation of a run, never) "
-        "and i >= floor(mu * seq_cutoff_factor); with pairwise selection the "
-        "factor is at least 2 and the cut falls after a complete pair. The updates use the "
+        "and at least floor(mu * seq_cutoff_factor) individuals are evaluated (i + 1 >= that "
+        "count, so at least mu with the default factor 1); with pairwise selection the cut "
+        "falls after a complete pair, so the count is rounded up to even. The updates use the "
         "evaluated individuals. Saves evaluations on functions where improvements are easy to "
-        "find. Brockhoff et al. (2010).\n\n"
+        "find. Brockhoff et al. (2010) stop the (1, lambda)-ES at the first offspring better "
+        "than the parent; the framework paper (de Nobel et al.) after at least mu individuals. "
+        "Before 2.0 the cut needed i >= floor(mu * seq_cutoff_factor), one individual more, "
+        "and with pairwise selection a factor of at least 2 (#197).\n\n"
         "Create it as SequentialSelection(mirror, *, seq_cutoff_factor=1.0), with mirror the "
         "`Modules.mirrored` option; the optimizer creates it with the defaults. "
         "`NoSequentialSelection` (the module off) takes the same arguments. The factor is "
@@ -1905,12 +1909,10 @@ void define_mutation(nb::module_ &main)
              "Parameters\n"
              "----------\n"
              "mirror : options.Mirror\n"
-             "    The mirrored sampling option; with `Mirror.PAIRWISE` the cutoff factor is at "
-             "least 2.\n"
+             "    The mirrored sampling option (not used: `break_conditions` takes it).\n"
              "seq_cutoff_factor : float\n"
-             "    The population can stop after individual i >= floor(mu * seq_cutoff_factor) "
-             "(0-based), so at least floor(mu * seq_cutoff_factor) + 1 individuals are "
-             "evaluated (default 1); finite and at least 1, ValueError otherwise.")
+             "    The population can stop once floor(mu * seq_cutoff_factor) individuals are "
+             "evaluated (default 1: mu); finite and at least 1, ValueError otherwise.")
         .def(
             "__init__",
             [](SequentialSelection *self, parameters::Mirror mirror, Float seq_cuttoff_factor) {
@@ -1945,8 +1947,8 @@ void define_mutation(nb::module_ &main)
              "Returns\n"
              "-------\n"
              "bool\n"
-             "    True when f < fopt, i >= mu * seq_cutoff_factor and, with pairwise "
-             "selection, i is odd.");
+             "    True when f < fopt, i + 1 >= floor(mu * seq_cutoff_factor) and, with "
+             "pairwise selection, i is odd (a complete pair).");
 
     nb::class_<NoSequentialSelection, SequentialSelection>(
         m,

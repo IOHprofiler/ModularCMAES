@@ -88,9 +88,10 @@ OPTION_FIELDS = ("center_placement", "repelling_metric", "sample_sigma")
 
 RULES = """\
 sample_sigma is forced on for SA and LPXNES (src/mutation.cpp, mutation::get)
-sequential selection with PAIRWISE stops after 2 mu + 2 points at the earliest (the cutoff 2 mu,
-  then the end of a pair), the whole generation when 2 mu + 2 >= lambda (the constructor and
-  break_conditions of SequentialSelection, include/mutation.hpp, src/mutation.cpp; #197)
+sequential selection stops after mu points at the earliest, with PAIRWISE after mu rounded up to
+  even (complete pairs): no effect when that is the whole generation (break_conditions of
+  SequentialSelection, src/mutation.cpp; #197). With lambda = 10 (d = 10) and the default mu, 5
+  or 2, it always acts; before #197 PAIRWISE needed 2 mu + 2 points and had none with mu = 5
 STOP never restarts: center placement and repelling have no effect (NONE restarts when
   UnableToAdapt fires; the conditions of get_configspace, #81)
 repelling_metric acts only with repelling; CURRENT and ARCHIVED are EUCLIDEAN without a matrix
@@ -131,7 +132,8 @@ def classes_a(opts: dict, merge_no_eigv: bool) -> set:
             m["matrix_adaptation"] = "COVARIANCE"
         if m["ssa"] in ("SA", "LPXNES"):
             m["sample_sigma"] = "True"
-        if m["mirrored"] == "PAIRWISE" and 2 * s.mu0 + 2 >= s.lambda0:
+        earliest = s.mu0 + s.mu0 % 2 if m["mirrored"] == "PAIRWISE" else s.mu0
+        if earliest >= s.lambda0:
             m["sequential_selection"] = "False"
         seen.add(tuple(m[k] for k in GROUP_A))
     return seen

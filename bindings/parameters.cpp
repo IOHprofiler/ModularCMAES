@@ -303,11 +303,13 @@ void define_parameters(nb::module_ &main)
                      bool_getter(&Modules::sequential_selection),
                      bool_setter(&Modules::sequential_selection),
                      "bool, default False: sequential selection (Brockhoff et al.).\n\n"
-                     "The evaluation of a generation stops at the first individual, from index "
-                     "mu on (0-based), that improves on the best of the previous generation; the "
-                     "rest of the generation is not evaluated. With PAIRWISE from index 2 mu on, "
-                     "and only after a complete pair. Not in the first generation of a run, "
-                     "which has no previous one. Settings turns it off for a (1+1)-ES.")
+                     "The evaluation of a generation stops at the first individual that "
+                     "improves on the best of the previous generation, once at least mu "
+                     "individuals are evaluated (the framework paper); the rest of the "
+                     "generation is not evaluated. With PAIRWISE only after a complete pair: at "
+                     "least mu individuals, rounded up to even. Not in the first generation of a "
+                     "run, which has no previous one. Before 2.0 at least mu + 1, and 2 mu + 2 "
+                     "with PAIRWISE (#197). Settings turns it off for a (1+1)-ES.")
         .def_prop_rw("threshold_convergence",
                      bool_getter(&Modules::threshold_convergence),
                      bool_setter(&Modules::threshold_convergence),
