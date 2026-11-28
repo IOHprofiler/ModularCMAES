@@ -495,21 +495,30 @@ void MSR::adapt(const parameters::Weights &w,
         // (2011, Alg. 1) adapt sigma from the ranked offspring only (#75, F9)
         const size_t n_cur = pop.ranked(), n_old = old_pop.ranked();
         const Float lambda = static_cast<Float>(n_cur);
+        const auto f = pop.f.head(static_cast<Eigen::Index>(n_cur)).array();
         const Float j = quantile * static_cast<Float>(n_old);
         const auto j0 = std::min<Eigen::Index>(static_cast<Eigen::Index>(j),
                                                static_cast<Eigen::Index>(n_old) - 1);
         const auto j1 = std::min<Eigen::Index>(static_cast<Eigen::Index>(std::ceil(j)),
                                                static_cast<Eigen::Index>(n_old) - 1);
         const Float frac = j - std::floor(j);
-        // NaN is worse than every number, as in the sort (utils::better; f <= r is
-        // !better(r, f)): with <, no offspring was better than a NaN reference (#208)
-        Float below_j0 = 0.0, at_most_j1 = 0.0;
-        for (Eigen::Index i = 0; i < static_cast<Eigen::Index>(n_cur); ++i)
+        Float k;
+        if (std::isnan(old_pop.f(j1)))
         {
-            below_j0 += utils::better(pop.f(i), old_pop.f(j0)) ? 1.0 : 0.0;
-            at_most_j1 += utils::better(old_pop.f(j1), pop.f(i)) ? 0.0 : 1.0;
+            // NaN is worse than every number, as in the sort (utils::better, #208). With a number
+            // as reference, < and <= already count a NaN offspring as not better. A NaN reference
+            // (old_pop is sorted, NaN last; j0 <= j1) has every number below it and every value
+            // at most as good, where < counted none. A branch of its own, so that the expression
+            // of the common case stays as it was: gcc with FMA (x86-64-v3) contracts it by the
+            // shape of the code, and rewriting it changed the last bits of two golden runs
+            const Float below_j0 = std::isnan(old_pop.f(j0))
+                                       ? static_cast<Float>((f == f).count())
+                                       : (f < old_pop.f(j0)).cast<Float>().sum();
+            k = (1.0 - frac) * below_j0 + frac * lambda;
         }
-        const Float k = (1.0 - frac) * below_j0 + frac * at_most_j1;
+        else
+            k = (1.0 - frac) * (f < old_pop.f(j0)).cast<Float>().sum() +
+                frac * (f <= old_pop.f(j1)).cast<Float>().sum();
         // z >= 0 iff the median offspring is better than the j-th best of the previous generation.
         // Centered at lambda / 2 as pycma; Loshchilov (2014) restates the paper with (lambda + 1) / 2,
         // which on BBOB (d = 20) solved Rosenbrock and the bent cigar in 15 of 25 runs, pycma's in
