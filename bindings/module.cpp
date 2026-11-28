@@ -333,13 +333,14 @@ void define_options(nb::module_ &main)
                "Adaptation\"): two extra points, m +- 0.5 sigma_old dm, half the last step of the "
                "mean with the step size that sampled it (Eqs. (8), (9)), are evaluated every "
                "generation (two more evaluations). r = 0.5 when the point ahead is the better "
-               "one, -0.5 when the point behind is, 0 on a tie (as pycma; the paper counts a tie "
+               "one, -0.5 + b_tpa (b_tpa = 0, the paper's beta) when the point behind is, 0 on a "
+               "tie (as pycma; the paper counts a tie "
                "as a success); s <- (1 - cs) s + cs r and sigma <- sigma exp(s), cs = 0.3 (Eqs. "
                "(10) to (13)); damps is not used. With a bound correction both points move "
                "toward m, symmetrically, until both are in the box. With elitism, a generation "
                "whose selection kept every parent is a failure: the next generation evaluates no "
                "test points (the mean did not move; the budget still reserves them) and takes r "
-               "= -0.5, as in the success rules of elitist ESs (#179; no TPA source covers "
+               "= -0.5 + b_tpa, as in the success rules of elitist ESs (#179; no TPA source covers "
                "elitism). Before 2.0 the points were m +- sigma dm, about one step of the mean "
                "(#167). `TPA_INPLACE` is the version within the population.")
         .value("MSR",

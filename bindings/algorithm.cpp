@@ -2125,7 +2125,7 @@ void define_mutation(nb::module_ &main)
         "m - 0.5 sigma_old dm are evaluated: half the last step of the mean, sigma_old dm, "
         "with the step size that sampled it (Hansen, CMA-ES with Two-Point Step-Size "
         "Adaptation, 2008, Eqs. (8), (9), alpha = 0.5). s = (1 - cs) s + cs r, with r = "
-        "-a_tpa when the point behind is better, a_tpa + b_tpa when the point ahead is better "
+        "-a_tpa + b_tpa when the point behind is better, a_tpa when the point ahead is better "
         "and 0 for a tie (as after a restart, when dm = 0), and sigma *= exp(s), with cs = 0.3 "
         "by default (Hansen 2008, Eqs. (10) to (13); `damps` is not used). Costs two "
         "evaluations per generation. A tie gives r = 0, as the sign of the rank difference in "
@@ -2138,7 +2138,8 @@ void define_mutation(nb::module_ &main)
         "moves each point on its own); `BoundCorrection.correct_point` corrects them only "
         "when m itself is outside the box.\n\n"
         "With elitism (#179): after a generation whose (mu + lambda) selection kept every "
-        "parent (none of the mu selected points is an offspring), r = -a_tpa and the two points "
+        "parent (none of the mu selected points is an offspring), r = -a_tpa + b_tpa and the "
+        "two points "
         "are not evaluated: the mean did not move, so both would be m up to rounding, and "
         "their comparison by rounding made sigma diverge. The test of the mean shift of "
         "generation t is made in generation t + 1, and so is this failure. The budget still "
@@ -2151,13 +2152,13 @@ void define_mutation(nb::module_ &main)
         .def_rw("a_tpa", &TPA::a_tpa, "The magnitude of r (default 0.5).")
         .def_rw("b_tpa",
                 &TPA::b_tpa,
-                "The offset added to r when the forward point is better (default 0). Hansen "
-                "(2008, Eq. (10)) adds his beta to the other case, r = -a_tpa + beta; with the "
-                "default 0 the two agree.")
+                "The offset added to r when the point behind is better, r = -a_tpa + b_tpa "
+                "(default 0): beta of Hansen (2008, Eqs. (10), (13)). Before 2.0 it was added "
+                "to the other case, a_tpa + b_tpa (#205); with the default 0 the two agree.")
         .def_rw("rank_tpa",
                 &TPA::rank_tpa,
-                "The last r: -a_tpa, a_tpa + b_tpa or 0 (default 0); -a_tpa also after a "
-                "generation whose elitist selection kept every parent.")
+                "The last r: -a_tpa + b_tpa, a_tpa or 0 (default 0); -a_tpa + b_tpa also after "
+                "a generation whose elitist selection kept every parent.")
         .def_rw("sigma_old",
                 &TPA::sigma_old,
                 "The step size that sampled the last generation, before the update changed "

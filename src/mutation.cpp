@@ -318,8 +318,9 @@ symmetric_fraction(const Vector &m, const Vector &step, const Vector &lb, const 
  * generation stats.t - 1, the parents before it. False without elitism and in the first generation
  * of a run.
  *
- * Such a generation counts as a failure for both forms of TPA: TPA takes r = -a_tpa, TPA_INPLACE
- * z = -1, the largest decrease each makes in one generation. The selection preferred the parents,
+ * Such a generation counts as a failure for both forms of TPA: TPA takes r = -a_tpa + b_tpa (its
+ * decrease, Hansen 2008, Eq. (10)), TPA_INPLACE z = -1, the largest decrease each makes in one
+ * generation. The selection preferred the parents,
  * whose mean is the current one, to the step of every offspring, and the mean did not move (up to
  * rounding). A test along the mean shift then has nothing to test: TPA's two points both lay at m
  * up to the last bits, and their comparison by rounding made sigma grow until it diverged (to
@@ -355,9 +356,10 @@ size_t TPA::n_extra_points_due(const parameters::Parameters &p) const
 
 void TPA::on_population_begin(parameters::Parameters &p)
 {
-    // The points are not evaluated (n_extra_points_due), and r is a failure (#179)
+    // The points are not evaluated (n_extra_points_due), and r is a failure (#179): the decrease of
+    // Hansen (2008, Eq. (10)), with b_tpa (#205)
     if (kept_every_parent(p))
-        rank_tpa = -a_tpa;
+        rank_tpa = -a_tpa + b_tpa;
 }
 
 void TPA::extra_points(Eigen::Ref<Matrix> out, const parameters::Parameters &p) const
@@ -397,11 +399,14 @@ void TPA::tell_extra_points(Eigen::Ref<const Vector> f,
     p.stats.update_best(X.col(0), f_pos, p.settings.in_domain(X.col(0)));
     p.stats.update_best(X.col(1), f_neg, p.settings.in_domain(X.col(1)));
     // A tie (as after a restart, when dm = 0 and both points are the mean) is no signal: 0, as the
-    // sign of the rank difference in pycma's TPA; it counted as a success (sigma grew by 16 %)
-    // NaN is worse than every number (utils::better, #208): with <, a NaN point made a tie
+    // sign of the rank difference in pycma's TPA; it counted as a success (sigma grew by 16 %).
+    // NaN is worse than every number (utils::better, #208): with <, a NaN point made a tie.
+    // b_tpa goes to the decrease: alpha_act = -alpha' + beta when f- is better than f+, alpha'
+    // otherwise (Hansen 2008, arXiv:0805.0231, Eq. (10); beta = 0 by default, Eq. (13)). It was
+    // added to the increase (#205)
     this->rank_tpa = utils::better(f_neg, f_pos)
-                         ? -a_tpa
-                         : (utils::better(f_pos, f_neg) ? a_tpa + b_tpa : Float(0.0));
+                         ? -a_tpa + b_tpa
+                         : (utils::better(f_pos, f_neg) ? a_tpa : Float(0.0));
 }
 
 void TPA::adapt(const parameters::Weights &w,
