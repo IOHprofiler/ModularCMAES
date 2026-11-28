@@ -24,8 +24,10 @@ Usage (each run executes in this process, so call it in a fresh interpreter, as 
     --drivers all checks every way of driving a generation; --drivers resume checks that a run that
     is pickled and loaded (between generations, and between ask() and tell()) continues bit for bit
 
-Never regenerate a fixture to make a change pass: regenerate it from the commit *before* the change,
-on the same machine, and only with the maintainer's approval (CONTRIBUTING.md).
+Never regenerate a fixture to make a change pass: a change that changes results regenerates the
+fixtures from its branch, after the statistical comparison, with the maintainer's approval; any
+other regeneration (a fixture for a new or changed toolchain) is made from master, without any
+change, on that toolchain (CONTRIBUTING.md).
 """
 
 import argparse
