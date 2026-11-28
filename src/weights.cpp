@@ -134,10 +134,10 @@ static Float get_default_cmu(const Settings &settings,
     // a separable cc (cc_sep, 1053), which modcma does not use. Before, cmu * (d + 2)
     // / 3, capped before the multiplication, so that cmu exceeded 1 with large populations (IPOP)
     // and the decay of C became negative (F4).
-    // Otherwise cmu = acov (1/4 + mueff + 1 / mueff - 2) / ((d + 2)^2 + acov mueff / 2): Hansen, The
-    // CMA Evolution Strategy: A Tutorial, arXiv:1604.00772v2 (2023), Table 1, Eq. (58), and pycma
-    // 4.6 (rankmu_offset = 0.25, options_parameters.py:1081, 1088-1094). The 1/4 was missing, as in
-    // `cmaes` 0.13 (#205)
+    // Otherwise cmu = acov (1/4 + mueff + 1 / mueff - 2) / ((d + 2)^2 + acov mueff / 2): Hansen,
+    // The CMA Evolution Strategy: A Tutorial, arXiv:1604.00772v2 (2023), Table 1, Eq. (58), and
+    // pycma 4.6 (rankmu_offset = 0.25, options_parameters.py:1081, 1088-1094). The 1/4 was
+    // missing, as in `cmaes` 0.13 (#205)
     Float cmu_default =
         settings.modules.matrix_adaptation == MatrixAdaptationType::SEPARABLE
             ? (0.25 + mueff + 1.0 / mueff - 2.0) / (d + 4.0 * std::sqrt(d) + mueff / 2.0)
