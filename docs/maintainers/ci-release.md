@@ -1,17 +1,133 @@
 # CI and the release
 
-The GitHub workflows in `.github/workflows/`: `Unittest` (`python-package.yml`), its jobs and its
-matrix (which operating systems and Python versions run on a pull request and on master), the
-compile cache (sccache), and the golden fixture that CI writes as an artifact; `Wheels`
-(`python-publish.yml`), paused during the 2.0 development (#154). The steps of a release (#93).
-What to do when a job fails, including the 503 errors of GitHub's API.
-
-!!! note "Planned"
-    This page is an outline. Its three parts are written in step 2 of
-    [#186](https://github.com/IOHprofiler/ModularCMAES/issues/186).
+Two GitHub workflows check and build modcma, both in `.github/workflows/`: `Unittest`
+(`python-package.yml`) tests every pull request and every push to master; `Wheels`
+(`python-publish.yml`) builds the wheels and, for a release, uploads them to PyPI. The
+documentation is built by Read the Docs. This page explains what each runs, how to read a failure,
+and the steps of the 2.0.0 release.
 
 ## How it works
 
+### Unittest
+
+Triggers: a pull request, a push to master, or a run by hand
+(`gh workflow run python-package.yml --ref <branch>`). A new push to a pull request cancels the run
+it supersedes; every run on master runs to the end (its own concurrency group).
+
+| job | what it runs |
+|---|---|
+| `build` | the package (`pip install --no-build-isolation -e .`), then `coverage run -m unittest discover`; on Python 3.12, `python -m tests.golden write` into the artifact `golden-fixture-<os>`; on the free-threaded 3.14t, a check that importing modcma keeps the GIL disabled |
+| `cpp` | the CMake build, `ctest`, a short run of `modcma_bench`, the C++ examples (`examples/cpp/`), and the same with LAPACK linked (`-DMODCMA_LAPACK=ON`) |
+| `docs` | `python tools/gen_docs.py --check` (the option tables are up to date) and `zensical build --strict` |
+| `types` | `pyright modcma tests/typing_usage.py` (the stubs work for a type checker) |
+
+The matrix of `build` depends on the branch; the comment above it explains why:
+
+| | operating systems | Python |
+|---|---|---|
+| master | Linux, macOS, Windows | 3.10 to 3.14, and 3.14t on Linux and macOS |
+| pull request | Linux, Windows, and one macOS job (3.12) | 3.10, 3.12, 3.14, and 3.14t on Linux |
+
+The macOS job on pull requests comes from the `include:` entry of the matrix. Its commit (aa3b1fe)
+calls it temporary, to measure the compile cache on macOS. The comment above the matrix says that
+macOS is checked locally on a branch; that holds for every Python version but 3.12.
+
+**The compile cache** is sccache, stored in the GitHub Actions cache: the jobs set
+`CMAKE_C_COMPILER_LAUNCHER` and `CMAKE_CXX_COMPILER_LAUNCHER` to `sccache`, so a job compiles only
+what changed since a cached build.
+
+**The golden fixtures in CI.** `tests/test_c_golden.py` skips when no fixture matches the runner's
+toolchain exactly. Of the runners, only Linux (`linux-x86_64-gcc15.2.0-glibc2.43`) has a committed
+fixture: the macOS runner reports another macOS version than the committed darwin fixture, and
+Windows has none. So in CI the bit-exact check runs on the Linux jobs only, and if the Linux image
+changes its compiler or C library, the check skips there too and CI stays green. The artifact
+`golden-fixture-ubuntu-latest` of a pull request is the linux gcc 15 fixture of its head commit
+(the jobs check out the head commit, not the merge commit).
+
+### Wheels
+
+`cibuildwheel` (configured in `[tool.cibuildwheel]` of `pyproject.toml`) builds wheels for Linux
+(x86-64, ARM), Windows (x86-64, ARM) and macOS (Intel, ARM): one abi3 wheel per platform for
+Python 3.12 and later, wheels for 3.10 and 3.11, and for the free-threaded 3.14t. It runs the
+Python tests (`test_c_*.py`) against each wheel. A separate job builds the sdist. On a published
+GitHub release, the job `upload_pypi` uploads them with trusted publishing (OIDC, the environment
+`pypi`, `id-token: write`): no token is stored.
+
+The workflow is paused during the 2.0 development (#154): it runs only on a release and by hand.
+The triggers for pull requests and master are commented out in the file, and the release enables
+them again.
+
+### The documentation site
+
+Read the Docs builds the site from `.readthedocs.yml`: `pip install -r docs/requirements.txt`, then
+`zensical build --strict`. It does not build the extension (the API reference is read from the
+stubs) and does not run `gen_docs.py --check`; the `docs` job of Unittest does. `latest` follows
+master; `stable` is the last release tag.
+
+### The version
+
+The version is static: `version` in `pyproject.toml`; `modcma.__version__` reads it from the
+installed package. `CITATION.cff` repeats it. A git tag does not set the version.
+
 ## How to change it
 
+### Run a workflow by hand
+
+```text
+gh workflow run python-package.yml --ref <branch>
+gh workflow run python-publish.yml --ref <branch>     # builds the wheels; uploads nothing
+gh run list -w Wheels -b <branch> -L 1
+gh run download <run-id> -p 'cibw-*'                  # the wheels
+gh run download <run-id> -n golden-fixture-ubuntu-latest -D <dir>   # a Unittest run's fixture
+```
+
+A downloaded fixture is named `golden-<platform>.json`; it is committed as
+`tests/data/golden/<platform>.json`.
+
+### Change the matrix
+
+Edit the `fromJSON(...)` expressions of `os`, `python-version` and `include` in
+`python-package.yml`; each has one list for master and one for other branches. Keep a 3.12 job per
+operating system: it writes the golden fixture.
+
+### The release (#93)
+
+The checklist is issue #93. Its steps, in order:
+
+1. Every issue with Release 2.0.0 on the board is closed, and the `decision` items are decided.
+2. The three golden fixtures are regenerated after the last change of results.
+3. The statistical tier against 1.2.0; `docs/performance.md` measured again.
+4. `CHANGELOG.md` gets the date; the citation points to the journal version (`CITATION.cff`,
+   `docs/citing.md`, the docstrings).
+5. The triggers of `python-publish.yml` are enabled again, and a run by hand on master passes on
+   every platform.
+6. A GitHub release, which builds the wheels and uploads them to PyPI.
+7. Read the Docs: `stable` points to 2.0.0. Then the announcement.
+
 ## When it breaks
+
+### A job fails
+
+* **`build`**: open the job's log at the step "Test with coverage". A failure on one operating
+  system only is often a toolchain difference: Windows uses MSVC (built with Ninja), macOS Apple
+  clang. macOS runs on pull requests only with 3.12: check the other versions locally.
+* **`cpp`**: a C++ test prints `file:line: CHECK failed: ...`; the LAPACK half runs the same tests
+  with LAPACK linked, so a failure only there is in the LAPACK path.
+* **`docs`**: `gen_docs.py --check` fails when the option tables of the guide are stale: run
+  `python tools/gen_stubs.py` and `python tools/gen_docs.py` and commit. `zensical build --strict`
+  names the broken link or page.
+* **`types`**: a stub that pyright cannot read, or a type error in `tests/typing_usage.py`.
+* **Codacy** fails on most pull requests; it is not a required check.
+
+### GitHub's API returns 503
+
+GitHub's GraphQL API sometimes returns 503; `gh pr create` and `gh project` use it. Use the REST API
+with `gh api` and retry, e.g.
+`gh api repos/IOHprofiler/ModularCMAES/pulls -f title=... -f head=... -f base=master`. The project
+board's fields are also readable with REST: `gh api orgs/IOHprofiler/projectsV2/10/fields`.
+
+### The wheels fail
+
+The wheel tests run from a copy of `tests/` without the rest of the repository, so a test that
+needs a file outside `tests/` (`tools/`, `docs/`) must skip when the file is not there. Run the
+workflow by hand on the branch before the release.
