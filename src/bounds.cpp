@@ -41,7 +41,11 @@ void BoundCorrection::correct(const Eigen::Index i, parameters::Parameters &p)
         return;
 
     n_out_of_bounds++;
-    if (p.settings.modules.bound_correction == parameters::CorrectionMethod::NONE)
+    // NONE and RESAMPLE leave the point where it is (RESAMPLE samples it again, and keeps it after
+    // 5 d rejected tries): its y and z stay the sampled ones. Recomputed by inversion they changed
+    // by rounding, and a kept point was no longer the exact mirror of its partner (#209)
+    if (p.settings.modules.bound_correction == parameters::CorrectionMethod::NONE ||
+        p.settings.modules.bound_correction == parameters::CorrectionMethod::RESAMPLE)
         return;
 
     const Mask oob = bounds::is_out_of_bounds(p.pop.X.col(i), p.settings.lb, p.settings.ub);

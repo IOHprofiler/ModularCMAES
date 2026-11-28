@@ -370,6 +370,12 @@ modcma is now the C++ implementation only. Upgrading from 1.x: see the
 Checked against the original sources (Hansen's tutorial, pycma, the papers of each module); most
 change results, compared on BBOB before and after (`tests/statistical.py`):
 
+* `RESAMPLE` recomputed y and z of a point outside the box from x, by inversion, although it does
+  not move the point. A point that it keeps after 5 d rejected tries then differed from the sampled
+  one by rounding, and was no longer the exact mirror of its partner (a mirrored pair,
+  `TPA_INPLACE`'s test pair). y and z now stay the sampled ones (#209). Results change only for
+  runs in which `RESAMPLE` gives up, at the rounding level at first.
+
 * The covariance update had the h_sigma correction with the wrong sign (Hansen 2016, pycma).
 * With a lazy eigendecomposition (large d), the covariance matrix itself was only updated every few
   generations, losing the updates in between; now every generation, as pycma.
