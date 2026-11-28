@@ -1281,31 +1281,63 @@ void define_parameters(nb::module_ &main)
              "contents: the next generation compares with this one (elitism, MSR, PSR, "
              "sequential selection) and reserves the columns it needs. The restart strategies do "
              "not call it: they change mu and lamb, which the reset of the restart then "
-             "uses.\n\n"
+             "uses. Setting mu or lamb calls it. Call it between generations.\n\n"
              "Parameters\n"
              "----------\n"
              "new_mu : int\n"
              "    The number of parents.\n"
              "new_lambda : int\n"
-             "    The number of offspring per generation.")
+             "    The number of offspring per generation.\n\n"
+             "Raises\n"
+             "------\n"
+             "ValueError\n"
+             "    Unless 1 <= new_mu <= new_lambda (#212); nothing changes then.")
         .def_rw("settings",
                 &Parameters::settings,
                 "The Settings of this optimizer, a copy of those it was created with.\n\n"
                 "Setting a field of it checks that field alone: the checks between fields and "
                 "the adjustments of the constructor do not run again, and the module objects are "
                 "not rebuilt.")
-        .def_rw("mu",
-                &Parameters::mu,
-                "The current number of parents: settings.mu0 at first. A restart that changes "
-                "lamb (IPOP, BIPOP, the cap of the first generation at the budget) sets it to "
-                "the default of the new lambda, lamb // 2 (lamb // 4 with ssa SA or "
-                "matrix_adaptation CMSA), or, when settings.mu0 was given, to mu0 / lambda0 of "
-                "lamb, rounded half up, at least 1.")
-        .def_rw("lamb",
-                &Parameters::lambda,
-                "The current number of offspring per generation (lambda): settings.lambda0 at "
-                "first, changed by IPOP and BIPOP restarts, and capped at a restart near the end "
-                "of the budget (the first generation of the new run takes at most the rest).")
+        .def_prop_rw(
+            "mu",
+            [](const Parameters &p) { return p.mu; },
+            [](Parameters &p, const long long mu) {
+                // Through resize_population, so that the weights follow (#212)
+                if (mu < 1 || static_cast<unsigned long long>(mu) > p.lambda)
+                    throw nb::value_error(("mu must be between 1 and lamb = " +
+                                           std::to_string(p.lambda) + ", got " +
+                                           std::to_string(mu))
+                                              .c_str());
+                p.resize_population(static_cast<size_t>(mu), p.lambda);
+            },
+            "The current number of parents: settings.mu0 at first. A restart that changes "
+            "lamb (IPOP, BIPOP, the cap of the first generation at the budget) sets it to "
+            "the default of the new lambda, lamb // 2 (lamb // 4 with ssa SA or "
+            "matrix_adaptation CMSA), or, when settings.mu0 was given, to mu0 / lambda0 of "
+            "lamb, rounded half up, at least 1.\n\n"
+            "Setting it calls resize_population(mu, lamb), so the weights and the sampler "
+            "follow: the run continues as one created with this mu0. A value below 1 or above "
+            "lamb raises ValueError (#212); to change both, call resize_population. Set it "
+            "between generations. A restart that changes lamb sets it again.")
+        .def_prop_rw(
+            "lamb",
+            [](const Parameters &p) { return p.lambda; },
+            [](Parameters &p, const long long lambda) {
+                // Through resize_population, as mu (#212)
+                if (lambda < 1 || static_cast<unsigned long long>(lambda) < p.mu)
+                    throw nb::value_error(("lamb must be at least mu = " + std::to_string(p.mu) +
+                                           " (and at least 1), got " + std::to_string(lambda))
+                                              .c_str());
+                p.resize_population(p.mu, static_cast<size_t>(lambda));
+            },
+            "The current number of offspring per generation (lambda): settings.lambda0 at "
+            "first, changed by IPOP and BIPOP restarts, and capped at a restart near the end "
+            "of the budget (the first generation of the new run takes at most the rest).\n\n"
+            "Setting it calls resize_population(mu, lamb), as setting mu does. A value below 1 "
+            "or below mu raises ValueError (#212). Set it between generations. The restart "
+            "criteria keep the windows they computed from lamb at the start of the run until "
+            "the next restart, and a restart strategy that changes the population sets it "
+            "again.")
         // shared_ptr<Adaptation> comes back as its most-derived bound type
         .def_rw("adaptation",
                 &Parameters::adaptation,

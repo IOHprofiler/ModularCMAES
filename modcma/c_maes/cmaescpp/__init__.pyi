@@ -381,7 +381,7 @@ class Parameters:
         """
         Change the population size now.
 
-        Sets mu and lamb and resets the sampler and the weights. The populations keep their contents: the next generation compares with this one (elitism, MSR, PSR, sequential selection) and reserves the columns it needs. The restart strategies do not call it: they change mu and lamb, which the reset of the restart then uses.
+        Sets mu and lamb and resets the sampler and the weights. The populations keep their contents: the next generation compares with this one (elitism, MSR, PSR, sequential selection) and reserves the columns it needs. The restart strategies do not call it: they change mu and lamb, which the reset of the restart then uses. Setting mu or lamb calls it. Call it between generations.
 
         Parameters
         ----------
@@ -389,6 +389,11 @@ class Parameters:
             The number of parents.
         new_lambda : int
             The number of offspring per generation.
+
+        Raises
+        ------
+        ValueError
+            Unless 1 <= new_mu <= new_lambda (#212); nothing changes then.
         """
 
     @property
@@ -406,6 +411,8 @@ class Parameters:
     def mu(self) -> int:
         """
         The current number of parents: settings.mu0 at first. A restart that changes lamb (IPOP, BIPOP, the cap of the first generation at the budget) sets it to the default of the new lambda, lamb // 2 (lamb // 4 with ssa SA or matrix_adaptation CMSA), or, when settings.mu0 was given, to mu0 / lambda0 of lamb, rounded half up, at least 1.
+
+        Setting it calls resize_population(mu, lamb), so the weights and the sampler follow: the run continues as one created with this mu0. A value below 1 or above lamb raises ValueError (#212); to change both, call resize_population. Set it between generations. A restart that changes lamb sets it again.
         """
 
     @mu.setter
@@ -415,6 +422,8 @@ class Parameters:
     def lamb(self) -> int:
         """
         The current number of offspring per generation (lambda): settings.lambda0 at first, changed by IPOP and BIPOP restarts, and capped at a restart near the end of the budget (the first generation of the new run takes at most the rest).
+
+        Setting it calls resize_population(mu, lamb), as setting mu does. A value below 1 or below mu raises ValueError (#212). Set it between generations. The restart criteria keep the windows they computed from lamb at the start of the run until the next restart, and a restart strategy that changes the population sets it again.
         """
 
     @lamb.setter

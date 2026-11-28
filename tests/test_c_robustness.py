@@ -494,6 +494,48 @@ class TestSmallFixes(unittest.TestCase):
         es.ask()  # the next generation: the previous one is old_pop
         self.assertEqual(es.p.old_pop.n_finite, 8)
 
+    def test_setting_mu_or_lamb_is_constructing_with_it(self):
+        # #212: the setters go through resize_population, so the weights follow. Setting mu broke
+        # the run (4 positive weights for mu = 6: f = 4.8 after 3000 evaluations on the sphere)
+        def trajectory(es):
+            out = []
+            for _ in range(30):
+                es.step(sphere)
+                out.append((es.p.mutation.sigma, es.p.stats.evaluations, *es.p.adaptation.m))
+            return out
+
+        for modules in (dict(), dict(matrix_adaptation="CMSA"), dict(active=True),
+                        dict(ssa="SA"), dict(weights="UTILITY"), dict(ssa="TPA"),
+                        dict(sequential_selection=True), dict(mirrored="PAIRWISE")):
+            with self.subTest(**modules):
+                reference = ModularCMAES(c_maes.settings_from_dict(
+                    5, seed=2, mu0=3, lambda0=12, **modules))
+                mu_set = ModularCMAES(c_maes.settings_from_dict(5, seed=2, lambda0=12, **modules))
+                mu_set.p.mu = 3
+                lamb_set = ModularCMAES(c_maes.settings_from_dict(5, seed=2, mu0=3, **modules))
+                lamb_set.p.lamb = 12
+                expected = trajectory(reference)
+                self.assertEqual(trajectory(mu_set), expected)
+                self.assertEqual(trajectory(lamb_set), expected)
+                self.assertEqual(len(mu_set.p.weights.positive), 3)
+
+    def test_invalid_mu_or_lamb_raises(self):
+        es = ModularCMAES(Settings(4, lambda0=8, mu0=4, seed=1))
+        es.step(sphere)
+        state = es.__getstate__()
+        for name, value in (("mu", 0), ("mu", -1), ("mu", 9), ("lamb", 0), ("lamb", 3)):
+            with self.assertRaises(ValueError, msg=f"{name} = {value}"):
+                setattr(es.p, name, value)
+        for mu, lamb in ((0, 8), (9, 8), (1, 0)):
+            with self.assertRaises(ValueError):
+                es.p.resize_population(mu, lamb)
+        self.assertEqual(es.__getstate__(), state)  # nothing changed
+        es.p.lamb = 16  # grow lambda first, then mu
+        es.p.mu = 8
+        self.assertEqual((es.p.mu, es.p.lamb, len(es.p.weights.weights)), (8, 16, 16))
+        es.run(sphere)
+        self.assertLess(es.p.stats.global_best.y, 1e-8)
+
     def test_mu_comma_lambda_es_budget(self):
         es = c_maes.es.MuCommaLambdaES(4, np.zeros(4), budget=25)
         es(sphere)

@@ -679,3 +679,10 @@ change results, compared on BBOB before and after (`tests/statistical.py`):
   `target`, continues the run from that state with `step()`, `ask()` or `run()`. After a stop by a
   restart criterion with `restart_strategy=STOP`, setting `p.settings.modules.restart_strategy` to
   `RESTART` continues with a restart. `run()` and `fmin` are unchanged.
+* Setting `Parameters.mu` from Python did not resize the weights, so µ and the number of positive
+  weights differed: on the sphere (d = 5, seed 1, budget 3000) `p.mu = 6` with 4 positive weights
+  ended at f = 4.8 (1.8e-36 now), and `CMSA` read past its weights when µ exceeded their number
+  (#212).
+  Setting `mu` or `lamb` now calls `resize_population(mu, lamb)`, so a run continues as one created
+  with that µ0 (or λ0), and a µ below 1 or above λ (a λ below µ) raises `ValueError`;
+  `resize_population` itself rejects µ > λ, for which the weights wrapped around (size_t).

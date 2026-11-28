@@ -67,6 +67,12 @@ Parameters::Parameters(const Settings &settings, const Weights &weights) :
 
 void Parameters::resize_population(const size_t new_mu, const size_t new_lambda)
 {
+    // The weights need 1 <= mu <= lambda: lambda - mu negative weights (#212). Checked before
+    // anything changes
+    if (new_lambda < 1 || new_mu < 1 || new_mu > new_lambda)
+        throw std::invalid_argument("the population needs 1 <= mu <= lambda, got mu = " +
+                                    std::to_string(new_mu) +
+                                    ", lambda = " + std::to_string(new_lambda));
     // The populations keep their contents: the next generation makes pop old_pop (elitism, MSR,
     // PSR and sequential selection compare with it) and reserves the columns it needs (#117)
     mu = new_mu;
