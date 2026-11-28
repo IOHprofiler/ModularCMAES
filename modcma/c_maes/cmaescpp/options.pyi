@@ -160,7 +160,7 @@ class StepSizeAdaptation(enum.Enum):
 
     SR = 7
     """
-    Success rule of the (1+1)-ES (Igel et al. 2006): the success rate of a generation is the share of its offspring that beat the best of the run so far; the smoothed success ratio p is averaged with rate c_p = p_t lambda / (2 + p_t lambda), p_t = 2/11 (1/12 for lambda = 1; the success rate and c_p of the (1+lambda)-CMA-ES, Igel, Hansen & Roth 2007), and sigma <- sigma exp((p - 2/11) / ((1 - 2/11) damps)), damps = 1 + d/2: sigma grows when p is above the target 2/11. Before 2.0 a generation counted one success when its best point beat the best so far, with rate 1/12 for every lambda (#205). Used automatically when lambda0 = 1. Designed for elitist selection, where the best of the run is the parent; without elitism the best of the run plays the parent's role (the framework paper compares with the previous generation's best, which made sigma diverge, #83).
+    Success rule of the (1+1)-ES (Igel et al. 2006): a generation is a success when its best point beats the best of the run so far; the success ratio p is averaged with rate 1/12, and sigma <- sigma exp((p - 2/11) / ((1 - 2/11) damps)), damps = 1 + d/2: sigma grows when p is above the target 2/11. These are the constants of the (1+1)-CMA-ES, for every lambda; the (1+lambda) rule of Igel, Hansen & Roth (2007), which counts the share of successful offspring with rates that depend on lambda, is not implemented (#205). Used automatically when lambda0 = 1. Designed for elitist selection, where the best of the run is the parent; without elitism the best of the run plays the parent's role (the framework paper compares with the previous generation's best, which made sigma diverge, #83).
     """
 
     SA = 8

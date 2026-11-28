@@ -179,10 +179,9 @@ modcma is now the C++ implementation only. Upgrading from 1.x: see the
     change for almost every configuration with λ > 1 (not `SEPARABLE`, which had the 1/4).
   * `restart.TolX.tolerance` is 1e-12 (times the run's σ₀), as the tutorial (App. B.3) and
     Hansen's BIPOP-CMA-ES code; it was 1e-11.
-  * `SR` with λ > 1: the success rate of a generation is the share of its offspring that beat the
-    best of the run so far, smoothed with c_p = p_t λ/(2 + p_t λ), p_t = 2/11: the (1+λ)-CMA-ES of
-    Igel, Hansen & Roth (2007). A generation counted one success when its best offspring beat it,
-    with c_p = 1/12 for every λ. λ = 1, the (1+1)-CMA-ES, is unchanged.
+  * `SR` keeps c_p = 1/12, the (1+1)-CMA-ES's rate (Igel, Suttorp & Hansen 2006), for every λ,
+    with one success per generation; the docs now say so and name the (1+λ) rule of Igel, Hansen
+    & Roth (2007), which it does not implement. No change of results.
   * `mutation.TPA.b_tpa` is added to r when the point behind is better, as β in Hansen (2008,
     Eq. (10)); it was added when the point ahead is. No effect at the default 0.
   * `ExceededMaxIter`'s default, 100 + 50(d + 3)²/√λ, stays; its source is the MaxIter of

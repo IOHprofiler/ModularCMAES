@@ -224,7 +224,7 @@ CONFIGS = {
         "mu0": 1,
     },
     "sequential_sa": {"sequential_selection": True, "ssa": "SA"},
-    # #205: SR's success rate and c_p of lambda, with elitism (as designed) and IPOP's populations
+    # #205: SR (c_p = 1/12 for every lambda) with elitism, as designed, and with IPOP's populations
     # (sr above: comma selection); TolX in the runs with restarts (restart, ipop, bipop above)
     "sr_elitist": {"ssa": "SR", "elitist": True},
     "sr_ipop": {"ssa": "SR", "restart_strategy": "IPOP"},

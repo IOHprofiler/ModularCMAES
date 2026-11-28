@@ -543,7 +543,9 @@ void define_parameters(nb::module_ &main)
                 "The smoothed rate of successful generations.\n\n"
                 "A generation is a success when its best individual is better than the best of "
                 "the run so far (with elitism, the parent); counted once per generation. "
-                "An exponential moving average with weight 1/12, starting at 2/11. Used by the "
+                "An exponential moving average with weight 1/12 (`Stats.cp` in C++), starting at "
+                "2/11: the constants of the (1+1)-CMA-ES (Igel, Suttorp & Hansen 2006, Table 1), "
+                "for every lambda. Used by the "
                 "success rule step-size adaptation (SR) and by the update of the evolution path "
                 "in the (1+1) configuration (lambda0 = 1).")
         .def_rw("last_update",

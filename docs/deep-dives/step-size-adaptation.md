@@ -227,22 +227,29 @@ exceeded 2 for µ_eff > 2.22√d, which made p_σ NaN.
 
 **What modcma does.**
 
-* p ← (1 − c_p)p + c_p·λ_succ/n, with λ_succ the number of the n evaluated offspring of the
-  generation that beat the best of the run so far, and c_p = p_t λ/(2 + p_t λ), p_t = 2/11;
+* p ← (1 − 1/12)p + (1/12)·[the best of the generation beats the best of the run so far];
 * σ ← σ·exp((p − 2/11)/((1 − 2/11)·damps)), damps = 1 + d/2.
 
-For λ = 1 the best of the run is the parent and c_p = 1/12, so this is the success rule of the
-(1+1)-CMA-ES (Igel, Suttorp & Hansen 2006, Algorithm 1 and Table 1), which the Settings select
-automatically. For λ > 1 the success rate λ_succ/λ and c_p are those of the (1+λ)-CMA-ES of Igel,
-Hansen & Roth (2007), as DEAP implements it (`cma.StrategyOnePlusLambda`, which counts the
-offspring at least as good as the parent; modcma counts the strictly better ones, as before). That
-rule's target success rate, 1/(5 + √λ/2), and damping, 1 + d/(2λ), also depend on λ; modcma keeps
-2/11 and 1 + d/2. The paper itself was not available to check (paywalled); its λ = 1 case
-(p_t = 2/11, c_p = p_t/(2 + p_t) = 1/12) is in Igel, Suttorp & Hansen (2007, EMO), Sec. 4.
+For λ = 1 the best of the run is the parent, so this is the success rule of the (1+1)-CMA-ES
+(Igel, Suttorp & Hansen 2006, Algorithm 1 and Table 1: d = 1 + n/2, p_t = 2/11, c_p = 1/12), which
+the Settings select automatically. For λ > 1 modcma keeps these constants and counts one success
+per generation.
 
-Before #205 a generation counted one success when its best offspring beat the best so far, with
-c_p = 1/12 for every λ: the (1+1) value. The maintainer decided on the λ-dependent c_p provided
-that SR counts successes as the (1+λ) rule does; it did not, so the count changed too.
+**Compared with the (1+λ)-CMA-ES.** Igel, Hansen & Roth (2007) define the success rule for λ
+offspring: p ← (1 − c_p)p + c_p·λ_succ/λ, with λ_succ the number of offspring at least as good as
+the parent, c_p = p_t λ/(2 + p_t λ), p_t = 1/(5 + √λ/2) and damps = 1 + d/(2λ); for λ = 1 these
+are the (1+1) constants. The paper was not available to check (paywalled); the rule above is that
+of DEAP (`cma.StrategyOnePlusLambda`, which cites it), and its λ = 1 case agrees with Igel,
+Suttorp & Hansen (2007, EMO), Sec. 4. modcma does not implement it (#205):
+* the decision of #205 was the λ-dependent c_p provided that SR counts successes as that rule
+  does; it does not, so SR keeps c_p = 1/12. (The decision named Igel, Suttorp & Hansen 2006 as the
+  source of the λ-dependent c_p; that paper has the (1+1)-CMA-ES only.)
+* On BBOB (7 functions, 25 runs, d = 2, 5, 20), with λ-dependent c_p alone SR solved about as many
+  runs as with 1/12 (d = 5: 125 against 126 of 175). Counting the share of successful offspring
+  halved the evaluations on the sphere, saved 20–35 % on the ellipsoids at d ≤ 5, but at d = 20
+  cost 20–70 % on f2, f8 and f10 and solved the bent cigar in 2 to 5 of 25 runs instead of 23. The
+  whole (1+λ) rule was as good as this SR with elitism and worse with comma selection at d = 20
+  (measured for #205, PR #213).
 
 **SR is designed for elitist selection.** In the (1+1)-ES a success means beating the parent, and
 the parent is always the best point so far. modcma also allows SR without elitism, and then
@@ -250,8 +257,7 @@ measures success against the best of the run, which takes the parent's role. It 
 rule under comma selection; the median success rule (MSR, Ait ElHara et al. 2013) was proposed
 for exactly that setting.
 
-The success ratio is updated once per generation and is not reset at a restart; c_p follows the λ
-of each run. The points
+The success ratio is counted once per generation and is not reset at a restart. The points
 evaluated outside the generation (TPA's two points, the centers of mass that end the runs) do not
 count; before 2.0 they did.
 
