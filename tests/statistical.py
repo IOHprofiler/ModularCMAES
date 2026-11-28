@@ -202,6 +202,32 @@ CONFIGS = {
     "separable_xnes_active": {"matrix_adaptation": "SEPARABLE", "ssa": "XNES", "active": True},
     "cholesky_xnes_active": {"matrix_adaptation": "CHOLESKY", "ssa": "XNES", "active": True},
     "matrix_xnes_active": {"matrix_adaptation": "MATRIX", "ssa": "XNES", "active": True},
+    # #197: sequential selection after mu points, PAIRWISE without doubling (sequential_pairwise
+    # above, mu = lambda / 2); an odd mu with PAIRWISE; mu = 1, Brockhoff et al.'s (1, 2) with
+    # mirrored sampling; TPA_INPLACE's test pair with mu = 1; SA (mu = lambda / 4)
+    "sequential_pairwise_mu3": {
+        "sequential_selection": True,
+        "mirrored": "PAIRWISE",
+        "lambda0": 10,
+        "mu0": 3,
+    },
+    "sequential_mirrored_1_2": {
+        "sequential_selection": True,
+        "mirrored": "MIRRORED",
+        "lambda0": 2,
+        "mu0": 1,
+    },
+    "sequential_tpa_inplace_mu1": {
+        "sequential_selection": True,
+        "ssa": "TPA_INPLACE",
+        "lambda0": 4,
+        "mu0": 1,
+    },
+    "sequential_sa": {"sequential_selection": True, "ssa": "SA"},
+    # #205: SR's success rate and c_p of lambda, with elitism (as designed) and IPOP's populations
+    # (sr above: comma selection); TolX in the runs with restarts (restart, ipop, bipop above)
+    "sr_elitist": {"ssa": "SR", "elitist": True},
+    "sr_ipop": {"ssa": "SR", "restart_strategy": "IPOP"},
 }
 
 #: Settings arguments next to the module options

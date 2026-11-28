@@ -115,14 +115,35 @@ class TestMutation(unittest.TestCase):
         self.assertAlmostEqual(cma.p.mutation.sigma, cma.p.settings.sigma0)
 
     def test_tpa_signal(self):
-        # Once the mean moves, one of the two points is better: r is -a_tpa or a_tpa + b_tpa
+        # Once the mean moves, one of the two points is better: r is -a_tpa + b_tpa or a_tpa
         from modcma import c_maes
 
         es = c_maes.ModularCMAES(c_maes.settings_from_dict(3, ssa="TPA", seed=1, verbose=False))
         for _ in range(5):
             es.step(lambda x: float(x[0]))  # linear: the forward point is better
         tpa = es.p.mutation
-        self.assertEqual(tpa.rank_tpa, tpa.a_tpa + tpa.b_tpa)
+        self.assertEqual(tpa.rank_tpa, tpa.a_tpa)
+
+    def test_tpa_offset_goes_to_the_decrease(self):
+        # alpha_act = -alpha' + beta when f- is better than f+, alpha' otherwise (Hansen 2008,
+        # Eq. (10)); b_tpa was added to the increase (#205)
+        from modcma import c_maes
+
+        es = c_maes.ModularCMAES(c_maes.settings_from_dict(3, ssa="TPA", seed=1, verbose=False))
+        tpa = es.p.mutation
+        tpa.b_tpa = 0.2
+        sphere = lambda x: float(np.sum(x**2))  # noqa: E731
+        es.step(sphere)  # the mean moves: the next generation evaluates the test points
+        # The two test points are the last two of the first batch: m + 0.5 sigma dm, m - ...
+        for f_ahead, f_behind, expected in ((2.0, 1.0, -tpa.a_tpa + 0.2), (1.0, 2.0, tpa.a_tpa),
+                                            (1.0, 1.0, 0.0)):
+            X = es.ask()
+            f = [sphere(x) for x in X]
+            f[-2], f[-1] = f_ahead, f_behind
+            done = es.tell(f)
+            self.assertEqual(tpa.rank_tpa, expected)
+            while not done:
+                done = es.tell([sphere(x) for x in es.ask()])
 
     def test_msr_psr_mxnes_grow_sigma_on_a_linear_function(self):
         # MSR and PSR compare with the previous generation, so they adapt from the second one; on
@@ -197,6 +218,89 @@ class TestMutation(unittest.TestCase):
 
         sigma = np.power(cma.p.settings.sigma0, 1 - cma.p.weights.cs) * z
         self.assertTrue(np.isclose(cma.p.mutation.sigma, sigma))
+
+
+class TestSequentialSelection(unittest.TestCase):
+    """A generation stops once at least floor(mu * seq_cutoff_factor) points are evaluated and one
+    improves on the previous generation; with PAIRWISE the count is rounded up to even (#197: it
+    was mu + 1, and 2 mu + 2 with PAIRWISE)."""
+
+    def first_possible_stop(self, mirror, mu, factor=1.0, lam=40):
+        sq = mutation.SequentialSelection(mirror, factor)
+        for i in range(lam):
+            if sq.break_conditions(i, 0.0, 1.0, mirror, mu):
+                return i + 1  # the number of evaluated points
+        return None
+
+    def test_at_least_mu_points(self):
+        for mu in (1, 2, 3, 5, 6):
+            with self.subTest(mu=mu):
+                self.assertEqual(self.first_possible_stop(options.Mirror.NONE, mu), mu)
+                self.assertEqual(self.first_possible_stop(options.Mirror.MIRRORED, mu), mu)
+        # The factor scales mu: floor(5 * 1.5) = 7
+        self.assertEqual(self.first_possible_stop(options.Mirror.NONE, 5, 1.5), 7)
+
+    def test_pairwise_rounds_up_to_complete_pairs(self):
+        for mu, expected in ((1, 2), (2, 2), (3, 4), (5, 6), (6, 6)):
+            with self.subTest(mu=mu):
+                self.assertEqual(self.first_possible_stop(options.Mirror.PAIRWISE, mu), expected)
+        self.assertEqual(self.first_possible_stop(options.Mirror.PAIRWISE, 5, 1.5), 8)
+
+    def test_no_stop_without_improvement(self):
+        sq = mutation.SequentialSelection(options.Mirror.NONE)
+        self.assertFalse(any(sq.break_conditions(i, 1.0, 1.0, options.Mirror.NONE, 2)
+                             for i in range(10)))
+
+    def run_generations(self, generations=80, **kwargs):
+        """The number of points of every generation after the first of the run"""
+        from modcma import c_maes
+
+        es = c_maes.ModularCMAES(c_maes.settings_from_dict(
+            5, sequential_selection=True, seed=2, verbose=False, budget=10**6, **kwargs))
+        sizes = []
+        for _ in range(generations):
+            before = es.p.stats.evaluations
+            es.step(lambda x: float(np.sum(x**2)))
+            sizes.append(es.p.stats.evaluations - before)
+        return es, sizes[1:]
+
+    def test_a_generation_stops_after_mu_points(self):
+        # The sphere improves often: generations stop at their earliest point
+        for kwargs, earliest in (
+            (dict(lambda0=12, mu0=3), 3),
+            (dict(lambda0=12, mu0=3, mirrored="PAIRWISE"), 4),
+            # The default mu = lambda / 2 with PAIRWISE: it never stopped early before #197
+            (dict(lambda0=12, mirrored="PAIRWISE"), 6),
+            (dict(lambda0=4, mu0=1), 1),
+        ):
+            with self.subTest(**kwargs):
+                _, sizes = self.run_generations(**kwargs)
+                self.assertEqual(min(sizes), earliest)
+                self.assertIn(earliest, sizes)
+
+    def test_tpa_inplace_pair_is_completed(self):
+        # With mu = 1 the earliest stop, after one point, falls within TPA_INPLACE's test pair: the
+        # generation goes on to the second test point
+        es, sizes = self.run_generations(lambda0=4, mu0=1, ssa="TPA_INPLACE")
+        self.assertEqual(min(sizes), 2)
+        self.assertIn(2, sizes)
+        _, sizes = self.run_generations(lambda0=4, mu0=1, ssa="TPA_INPLACE", mirrored="MIRRORED")
+        self.assertEqual(min(sizes), 2)
+
+    def test_flat_fitness_ignores_a_population_of_one(self):
+        # A generation of one point has no second value to compare: it is not flat (#197). Here
+        # about a quarter of the generations stop after their first point, three in a row from
+        # generation 25: counted as flat, they made FlatFitness restart the run
+        from modcma import c_maes
+
+        es = c_maes.ModularCMAES(c_maes.settings_from_dict(
+            5, sequential_selection=True, lambda0=4, mu0=1, seed=2, verbose=False,
+            restart_strategy="RESTART", budget=10**6))
+        flat = next(c for c in es.p.criteria.items if c.name == "FlatFitness")
+        for _ in range(60):
+            es.step(lambda x: float(np.sum(x**2)))
+            self.assertFalse(flat.met)
+        self.assertEqual(len(es.p.stats.centers), 0)  # no restart
 
 
 if __name__ == "__main__":
