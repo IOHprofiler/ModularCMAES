@@ -51,9 +51,9 @@ The details:
 * **POPULATION.** Only sequential selection has more than one batch.
 * **SELECT.** Elitism appends the parents; the pool is sorted (with pairwise selection, the winners
   of the mirrored pairs first) and cut to λ; the success of the generation goes into `stats`.
-* **UPDATE.** `next` becomes BEGIN first. `Parameters::adapt` calls `Adaptation::adapt_evolution_paths`,
-  `mutation::Strategy::adapt`, `Adaptation::adapt_matrix` and `Criteria::update`. `advance()` returns
-  `true`: the generation is complete.
+* **UPDATE.** `next` becomes BEGIN first. `Parameters::adapt` calls
+  `Adaptation::adapt_evolution_paths`, `mutation::Strategy::adapt`, `Adaptation::adapt_matrix` and
+  `Criteria::update`. `advance()` returns `true`: the generation is complete.
 
 How the batch is sampled (`mutation::Strategy::sample_batch`) and where the data of a generation
 lives is on the [overview page](index.md#one-generation-end-to-end).
@@ -123,11 +123,11 @@ sequenceDiagram
 ### The budget
 
 A run does not exceed its budget, as long as the caller stops when `break_conditions()` holds, as
-`run()` does (what `ask()` and `step()` do after the stop is the subject of #204). The checks reserve, besides λ, two kinds of points: the points
-that a generation evaluates besides its population, at most (`Parameters::reserved_points()`, which
-is `mutation->n_extra_points()`: TPA's two), and one evaluation for the center of mass that ends the
-run. TPA's points are reserved in every generation, also in one that does not evaluate them (#179):
-the reservation is an upper bound.
+`run()` does (what `ask()` and `step()` do after the stop is the subject of #204). The checks
+reserve, besides λ, two kinds of points: the points that a generation evaluates besides its
+population, at most (`Parameters::reserved_points()`, which is `mutation->n_extra_points()`: TPA's
+two), and one evaluation for the center of mass that ends the run. TPA's points are reserved in
+every generation, also in one that does not evaluate them (#179): the reservation is an upper bound.
 
 | check | where | it holds when |
 |---|---|---|
@@ -177,9 +177,9 @@ So the ways of running differ only in who calls the objective. What keeps the re
 * **The 1.x steps.** `mutate()` always completes a generation up to selection (a new one, or the one
   that `ask()` started), then sets `next` to BEGIN: the rest of the generation is the caller's.
   `select()`, `recombine()` and `adapt()` refuse to run while points wait for their values
-  (`require_no_generation`, a `std::logic_error`). When `mutate()` evaluated the final center of mass
-  instead of a generation, `steps_skipped` makes the three do nothing, so that the 1.x loop ends as
-  `run()` does.
+  (`require_no_generation`, a `std::logic_error`). When `mutate()` evaluated the final center of
+  mass instead of a generation, `steps_skipped` makes the three do nothing, so that the 1.x loop
+  ends as `run()` does.
 * **Gradient injection** (#90). SAMPLE sets `gradient_open`; the first `tell()` closes it.
   `inject_gradient(g)` replaces individual 0 (and its mirrored partner) by the point along −g
   (`Parameters::inject_gradient`) and overwrites those columns of the first request in `batch`.

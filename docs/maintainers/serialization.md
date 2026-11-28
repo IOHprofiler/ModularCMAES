@@ -310,10 +310,11 @@ python -m tests.golden check --drivers pickle_asktell --only special/repelling_c
 ```
 
 Without a fixture for your toolchain it prints `SKIP` and exits 0. The unit tests run a subset:
-`TestResumeGoldenSubset` in `tests/test_c_pickle.py` takes a few golden configurations with short
-budgets, lets the three resume drivers take turns, and compares with the same runs uninterrupted, on
-every platform and without a fixture. The full check runs only by hand: run it after a change to a
-class with state. Its three drivers locate the missing state:
+`TestResumeGoldenSubset` in `tests/test_c_pickle.py` takes the 97 `pair/` runs of the golden fixture
+and 13 special and constants runs, with budgets of at most 2000, lets the three resume drivers take
+turns, and compares with the same runs uninterrupted, on every platform and without a fixture. The
+full check runs only by hand: run it after a change to a class with state. Its three drivers locate
+the missing state:
 
 | what fails | the round trip | the missing member lives |
 |---|---|---|

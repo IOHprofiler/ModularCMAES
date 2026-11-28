@@ -12,8 +12,8 @@ check runs, what is adjusted, and how to add a setting or a check. The user's vi
 
 ### Three places, two kinds of check
 
-There are checks of **one field** (a length, NaN, a sign, a range) and checks **between fields** (the
-box, μ against λ, the budget against the first generation). They run in three places:
+There are checks of **one field** (a length, NaN, a sign, a range) and checks **between fields**
+(the box, μ against λ, the budget against the first generation). They run in three places:
 
 | where | checks | when |
 |---|---|---|
@@ -81,7 +81,8 @@ conditions of its own, which keep a sampled configuration from setting options t
    and their values.
 4. The binding in `bindings/parameters.cpp` (the constructor argument and a property with the
    setter, each with a docstring), then the stubs ([The bindings](bindings.md)).
-5. The serialization: a line in `io(parameters::Settings &)` ([Saving and resuming runs](serialization.md)).
+5. The serialization: a line in `io(parameters::Settings &)`
+   ([Saving and resuming runs](serialization.md)).
 6. The user docs: the page [Settings](../guide/settings.md), the changelog.
 
 ### Add a check
@@ -105,8 +106,9 @@ create the combination later needs a check in `require_consistent` that rejects 
 ### A setting is rejected
 
 The message names the check: a field alone comes from its `require_<field>` (also when raised by a
-setter); a message with two fields (`mu0 = ... exceeds lambda0 = ...`, `budget ... is smaller than
-the first generation ...`) comes from `require_consistent`, at construction or when an optimizer is
+setter); a message with two fields (`mu0 = ... exceeds lambda0 = ...`,
+`budget ... is smaller than the first generation ...`) comes from `require_consistent`, at
+construction or when an optimizer is
 created. A combination that worked when the `Settings` were created and fails when the optimizer is
 created was changed in between: a setter, or `modules` changed in place.
 
@@ -118,6 +120,6 @@ see the adjustments above.
 ### The budget check of the first generation
 
 `require_consistent` counts the points of the first generation itself: λ, TPA's two points, and the
-final center of mass. It does not call `Parameters::reserved_points()` (there are no modules yet), so
-a new module with extra points per generation must be added there too
+final center of mass. It does not call `Parameters::reserved_points()` (there are no modules yet),
+so a new module with extra points per generation must be added there too
 ([The generation and ask–tell](generation.md#the-budget)).

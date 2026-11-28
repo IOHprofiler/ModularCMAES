@@ -170,12 +170,13 @@ mean is recombined from `pop.X`.
 
 ### Ask–tell and `run()`, bit for bit
 
-`step()` and `run()` are loops over `ask()` and `tell()`, and the 1.x steps (`mutate()`,
-`select()`, `recombine()`, `adapt()`) call the same functions as the steps of `advance()`. So the
-ways of running the optimizer differ only in who calls the objective. Every random draw happens in
-code that every way runs, in the same order (the steps of `advance()`, gradient injection, the
-constructors), and evaluations are counted in one place, `answer()`. `python -m tests.golden check --drivers all` runs every way against the same fixture.
-The details, and what breaks it, are on the page [The generation and ask–tell](generation.md).
+`step()` and `run()` are loops over `ask()` and `tell()`, and the 1.x steps (`mutate()`, `select()`,
+`recombine()`, `adapt()`) call the same functions as the steps of `advance()`. So the ways of
+running the optimizer differ only in who calls the objective. Every random draw happens in code that
+every way runs, in the same order (the steps of `advance()`, gradient injection, the constructors),
+and evaluations are counted in one place, `answer()`. `python -m tests.golden check --drivers all`
+runs every way against the same fixture. The details, and what breaks it, are on the page
+[The generation and ask–tell](generation.md).
 
 ## A map of the files
 

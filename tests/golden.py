@@ -25,8 +25,9 @@ Usage (each run executes in this process, so call it in a fresh interpreter, as 
     is pickled and loaded (between generations, and between ask() and tell()) continues bit for bit
 
 Never regenerate a fixture to make a change pass: a change that changes results regenerates the
-fixtures from its branch, after the statistical comparison, with the maintainer's approval
-(CONTRIBUTING.md).
+fixtures from its branch, after the statistical comparison, with the maintainer's approval; any
+other regeneration (a fixture for a new or changed toolchain) is made from master, without any
+change, on that toolchain (CONTRIBUTING.md).
 """
 
 import argparse

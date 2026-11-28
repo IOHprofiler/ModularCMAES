@@ -16,9 +16,9 @@ python -m unittest discover -s tests -t .  # the Python tests
 ```
 
 After a change to the C++ code, run `python -m pip install --no-build-isolation -e .` again: it
-recompiles only what changed. It needs the build requirements of `pyproject.toml` in the
-environment, which the first install does not leave there:
-`python -m pip install scikit-build-core "nanobind==3.1.0"` once, as CI does.
+recompiles only what changed. It needs the build requirements in the environment, which the first
+install does not leave there: install the packages of `build-system.requires` in `pyproject.toml`
+(scikit-build-core and the pinned nanobind) once, as CI does.
 
 The C++ library, its unit tests and the benchmark harness build with CMake:
 
@@ -57,12 +57,11 @@ an overview of the layers, the objects and one generation.
   How to run both, and how to regenerate each fixture:
   [the test tiers](https://modularcmaes.readthedocs.io/en/latest/maintainers/testing/).
 * **The saved state.** A run that is pickled and loaded continues bit for bit (#91). A new member of
-  a class that changes during a run gets a line in the class's `io()` in `src/serialization.cpp`
-  (or is named there as not saved, with the reason); a class that is saved by its base class's
-  `io()` first needs an `io()` of its own. A new class of a module gets a type tag there and
-  `def_pickle` in the bindings. A change of what is written increases
-  `serialization::format_version`. Check with `python -m tests.golden check --drivers resume` and
-  `tests/test_c_state_format.py`. The details:
+  a class that changes during a run gets a line in the class's `io()` in `src/serialization.cpp` (or
+  is named there as not saved, with the reason); a class that is saved by its base class's `io()`
+  first needs an `io()` of its own. A new class of a module gets a type tag there and `def_pickle`
+  in the bindings. A change of what is written increases `serialization::format_version`. Check with
+  `python -m tests.golden check --drivers resume` and `tests/test_c_state_format.py`. The details:
   [saving and resuming runs](https://modularcmaes.readthedocs.io/en/latest/maintainers/serialization/).
 * **Docstrings.** Every name bound in `bindings/*.cpp` has a docstring (numpy style). After a
   change of the bindings, regenerate the stubs with `python tools/gen_stubs.py` and commit them;
@@ -75,13 +74,16 @@ an overview of the layers, the objects and one generation.
 * **Performance.** Changes in the hot path report before/after timings of `modcma_bench` (min of at
   least 5 repetitions).
 * **Style.** C++: `.clang-format` (100 columns). Python: PEP 8, 100 columns.
-* **Changelog.** User-visible changes get a line in [`CHANGELOG.md`](https://github.com/IOHprofiler/ModularCMAES/blob/master/CHANGELOG.md).
+* **Changelog.** User-visible changes get a line in
+  [`CHANGELOG.md`](https://github.com/IOHprofiler/ModularCMAES/blob/master/CHANGELOG.md).
 
 ## Rules that hold for every change
 
 * **The golden fixtures are never regenerated to make a test pass.**
   * A change that changes results regenerates them from its branch, after the statistical
     comparison, with the maintainer's approval.
+  * Any other regeneration (a fixture for a new or changed toolchain) is made from master, without
+    any change, on that toolchain.
   * The pull request gives the reason.
 * **A methodological choice is the maintainer's**: a new default (a constant, a default option),
   which paper to follow, a change of what a module does. Raise it as an issue with the `decision`
@@ -105,15 +107,16 @@ No module calls the objective, and no module queues points itself. `ModularCMAES
 `answer()` counts every evaluation and passes the values to the module, by the source of each
 request (`dispatch()`). A module that evaluates needs a source, a call at its step in `advance()`,
 and its points in the budget checks (`Parameters::reserved_points()`, or `restart_fits()` before
-each point). Every random draw happens in code that every way of running the optimizer runs, in
-the same order (the steps of `advance()`, `inject_gradient()`, the constructors), never in code
-that only one of them runs: that keeps ask–tell identical to `run()`. The steps, the sources, the budget
+each point). Every random draw happens in code that every way of running the optimizer runs, in the
+same order (the steps of `advance()`, `inject_gradient()`, the constructors), never in code that
+only one of them runs: that keeps ask–tell identical to `run()`. The steps, the sources, the budget
 and how to add such a module are on the page
 [the generation and ask–tell](https://modularcmaes.readthedocs.io/en/latest/maintainers/generation/).
 
 ## Planned work
 
-Planned work is tracked in the [issues](https://github.com/IOHprofiler/ModularCMAES/issues), by label:
+Planned work is tracked in the [issues](https://github.com/IOHprofiler/ModularCMAES/issues), by
+label:
 
 | Label | What | Detail of the issue |
 |---|---|---|

@@ -1,10 +1,11 @@
 # The bindings
 
-The Python extension `modcma.c_maes.cmaescpp` is written with [nanobind](https://nanobind.readthedocs.io)
-in `bindings/`. It converts between Python and C++ objects, documents every name, and adds what only
-Python needs: pickle, subclasses written in Python, the deprecated names of 1.x. The type stubs and
-the option tables of the guide are generated from it, and two tests guard the API. This page explains
-the structure, the patterns in use, the generated files, and how to change and debug them.
+The Python extension `modcma.c_maes.cmaescpp` is written with
+[nanobind](https://nanobind.readthedocs.io) in `bindings/`. It converts between Python and C++
+objects, documents every name, and adds what only Python needs: pickle, subclasses written in
+Python, the deprecated names of 1.x. The type stubs and the option tables of the guide are generated
+from it, and two tests guard the API. This page explains the structure, the patterns in use, the
+generated files, and how to change and debug them.
 
 ## How it works
 
@@ -25,8 +26,8 @@ order that matters:
 The order matters for two reasons. A base class must be bound before a class that derives from it
 (`nb::class_<Derived, Base>`); today every base is bound in the same function as its subclasses. And
 a default value of an argument is converted to Python when the definition runs: `es.OnePlusOneES`
-takes `modules = parameters::Modules()`, so `define_es` comes after `define_parameters`. The build is
-`nanobind_add_module(cmaescpp NOMINSIZE STABLE_ABI FREE_THREADED ...)` in `CMakeLists.txt`, with
+takes `modules = parameters::Modules()`, so `define_es` comes after `define_parameters`. The build
+is `nanobind_add_module(cmaescpp NOMINSIZE STABLE_ABI FREE_THREADED ...)` in `CMakeLists.txt`, with
 nanobind pinned (its version shapes the stubs too); scikit-build-core builds it for `pip install`.
 
 ### The patterns
@@ -85,8 +86,8 @@ extension; the reference `tests/data/api/pybind11.json` is the API of 1.x (the p
 commit 41f7544, before the port). `python -m tests.api_dump compare` reports what the extension
 lacks: a missing name, a property that became read-only, an overload that no current overload
 accepts, missing enum members. Additions are allowed. An accepted difference goes into the dict
-`ACCEPTED` in `tests/api_dump.py`, keyed by the exact message, with the reason: `"internal: ..."` for
-the internals, which may change without deprecation, or what replaced the name.
+`ACCEPTED` in `tests/api_dump.py`, keyed by the exact message, with the reason: `"internal: ..."`
+for the internals, which may change without deprecation, or what replaced the name.
 `tests/test_c_api_dump.py` runs the comparison, and also fails on an `ACCEPTED` entry that no longer
 occurs.
 
@@ -95,8 +96,8 @@ occurs.
 ### Bind a member of an existing class
 
 1. `.def_rw("name", &Class::name, "docstring")` for a plain member; `def_prop_rw` with
-   `bool_getter`/`bool_setter` for a bool; `def_ro` (with `nb::name("name")`, so that errors name the
-   field) for one that must not be assigned.
+   `bool_getter`/`bool_setter` for a bool; `def_ro` (with `nb::name("name")`, so that errors name
+   the field) for one that must not be assigned.
 2. Rebuild (`uv pip install --python .venv/bin/python -e .`), run `python tools/gen_stubs.py`, and
    commit the stubs with the change.
 3. A member that changes during a run is also saved ([Saving and resuming runs](serialization.md)).
@@ -105,19 +106,19 @@ occurs.
 ### Bind a new class of a module
 
 As `TPAInPlace` was: in `define_mutation`, `nb::class_<TPAInPlace, Strategy>(m, "TPAInPlace", doc)`
-with its members and the shared constructor (`strategy_init`), and `def_pickle<TPAInPlace, Strategy>()`.
-Without `def_pickle` the object appears in Python as its base class, and pickling it on its own
-raises `TypeError` ("its C++ type has no Python class"). The class also needs an entry in the
-serialization's registry. `test_every_module_option` (`tests/test_c_pickle.py`) catches a missing
-piece for a new option.
+with its members and the shared constructor (`strategy_init`), and
+`def_pickle<TPAInPlace, Strategy>()`. Without `def_pickle` the object appears in Python as its base
+class, and pickling it on its own raises `TypeError` ("its C++ type has no Python class"). The class
+also needs an entry in the serialization's registry. `test_every_module_option`
+(`tests/test_c_pickle.py`) catches a missing piece for a new option.
 
 ### Rename a user-facing name
 
 Bind the new name, and keep the old one as an alias in one of the four forms above, with
 `warn_deprecated("old is deprecated; use new")`. Add a test to `tests/test_c_deprecated.py`, an
-`ACCEPTED` entry if `api_dump compare` reports the old name, a row in the table of `docs/migration.md`,
-a line in the changelog, and regenerate the stubs. An internal name (a method of a module object)
-may change without an alias: its `ACCEPTED` reason is `"internal: ..."`.
+`ACCEPTED` entry if `api_dump compare` reports the old name, a row in the table of
+`docs/migration.md`, a line in the changelog, and regenerate the stubs. An internal name (a method
+of a module object) may change without an alias: its `ACCEPTED` reason is `"internal: ..."`.
 
 ### Add an option to an enum of `Modules`
 
@@ -134,9 +135,9 @@ may change without an alias: its `ACCEPTED` reason is `"internal: ..."`.
 5. The new last value in `io(parameters::Modules &)` in `src/serialization.cpp`.
 6. `gen_stubs.py`, then `gen_docs.py` (the option table of its guide page).
 7. `get_all_module_options` picks the option up. The conditions of `get_configspace` in
-   `modcma/c_maes/__init__.py` (`_INACTIVE_FOR`: which hyperparameters, such as `damps`, each option
-   reads; the tables next to it) change when the option reads or leaves unused a hyperparameter;
-   `tests/test_c_tuning.py` mirrors them.
+   `modcma/c_maes/__init__.py` (`_INACTIVE_FOR` maps each hyperparameter, such as `damps`, to the
+   options under which it is unused; the tables next to it) change when the new option leaves a
+   hyperparameter unused, or uses one; `tests/test_c_tuning.py` mirrors them.
 8. `tools/count_variants.py` and the counts of variants in `docs/guide/modules.md`
    (`tests/test_c_variant_count.py` checks that they agree).
 9. The user docs: the guide page of its family, the deep dive, the compatibility page, the
@@ -151,10 +152,11 @@ the docstrings in `bindings/*.cpp`, never in the `.pyi`, and regenerate the stub
 
 ### `test_the_reference_api_is_kept` fails
 
-It lists the differences from 1.x (`missing: cmaescpp.parameters.Settings.budget`). Restore the name,
-add a deprecated alias, or, for an internal name or an accepted break, an `ACCEPTED` entry with the
-reason. `test_every_accepted_difference_occurs` fails on an entry that is no longer needed: remove
-it. Never run `python -m tests.api_dump write` without `--output`: it overwrites the reference.
+It lists the differences from 1.x (`missing: cmaescpp.parameters.Settings.budget`). Restore the
+name, add a deprecated alias, or, for an internal name or an accepted break, an `ACCEPTED` entry
+with the reason. `test_every_accepted_difference_occurs` fails on an entry that is no longer needed:
+remove it. Never run `python -m tests.api_dump write` without `--output`: it overwrites the
+reference.
 
 ### `TypeError: incompatible function arguments`
 

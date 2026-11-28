@@ -70,11 +70,12 @@ S = F Fᵀ of their factor, decompose it (`decompose_sampled_covariance`) into `
 (ConditionC, NoEffectAxis) only for the adaptations that keep it, so that the others do not
 decompose every generation (#80).
 
-**The eigendecomposition of COVARIANCE** is lazy: C is updated every generation, but decomposed
-only every `Weights::lazy_update_interval` generations (pycma's rule), counted with `stats.t` and
-`stats.last_update`. Between decompositions the samples, `invert_y` and `metric()` follow the last
-decomposition, not the current C. A decomposition fails when the solver fails or an eigenvalue is
-not positive; the update then returns false.
+**The eigendecomposition of COVARIANCE** is lazy (and so is the Cholesky factorization of
+COVARIANCE_NO_EIGV, which inherits `adapt_matrix_inner`): C is updated every generation, but
+decomposed only every `Weights::lazy_update_interval` generations (pycma's rule), counted with
+`stats.t` and `stats.last_update`. Between decompositions the samples, `invert_y` and `metric()`
+follow the last decomposition, not the current C. A decomposition fails when the solver fails or an
+eigenvalue is not positive; the update then returns false.
 
 **The inverse factors.** MATRIX keeps `M_inv` and NATURAL_GRADIENT keeps `A_inv`. Each has a flag,
 `outdated_M_inv` and `outdated_A_inv`: an update sets it, and `invert_y_into` computes the inverse
@@ -84,20 +85,22 @@ pseudo-inverse otherwise or when the factor is singular).
 **The Woodbury update of `M_inv`** (#74, #159). With elitism, or with TPA_INPLACE, MA-ES needs z of
 points that it did not sample (the parents, the test points) every generation, so recomputing the
 inverse every generation would cost O(d³). There `MatrixAdaptation::adapt_matrix_inner` updates
-`M_inv` with the same low-rank update as `M`: M ← M F with F = a I + U D Uᵀ, so
-M⁻¹ ← F⁻¹ M⁻¹, where F⁻¹ follows from the Woodbury identity (`update_inverse`). When the update
-cannot be applied (a decay a ≤ 0, an ill-conditioned small system), `inverse_fallbacks` increases
-and the inverse is marked outdated. Rounding errors of the update grow in small dimensions, so up
-to `inverse_recompute_max_dim` (30) the inverse is recomputed exactly every
-`inverse_recompute_interval` (400) generations of a run. Above 30 it is never recomputed exactly,
-by design: the measurements in the comments of the two constants put the drift there below 1e-13.
-Both constants, `inverse_fallbacks` and `M_inv` can be read from Python
-(`es.p.adaptation.inverse_fallbacks`). Without elitism and TPA_INPLACE, and for the (1+1)-ES, the
-inverse is just marked outdated after every update.
+`M_inv` with the same low-rank update as `M`: M ← M F with F = a I + U D Uᵀ, so M⁻¹ ← F⁻¹ M⁻¹, where
+F⁻¹ follows from the Woodbury identity (`update_inverse`). When the update cannot be applied (a
+decay a ≤ 0, an ill-conditioned small system), `inverse_fallbacks` increases and the inverse is
+marked outdated. Rounding errors of the update grow in small dimensions, so up to
+`inverse_recompute_max_dim` (30) the inverse is recomputed exactly every
+`inverse_recompute_interval` (400) generations of a run. Above 30 there is no scheduled
+recomputation, by design: the drift measured there stayed below 1e-10, the criterion of the limit
+(6.3e-13 at d = 40, below 1e-13 from d = 50; the comments of the two constants give the
+measurements). After a fallback the inverse is computed when `invert_y` needs it. Both constants,
+`inverse_fallbacks` and `M_inv` can be read from Python (`es.p.adaptation.inverse_fallbacks`).
+Without elitism and TPA_INPLACE, and for the (1+1)-ES, the inverse is just marked outdated after
+every update.
 
 **Python writes do not invalidate caches.** Writing `M`, `A`, `C`, `M_inv` or `A_inv` from Python
-does not change `factor_version` or the `outdated_*` flags. A computed metric and the inverse factors
-stay as they were until the next update or restart.
+does not change `factor_version` or the `outdated_*` flags. A computed metric and the inverse
+factors stay as they were until the next update or restart.
 
 ### The shared update code
 
@@ -176,9 +179,12 @@ these paths.
 ### The inverse drifts
 
 `M @ M_inv` far from I in a long elitist run of MA-ES: look at `inverse_fallbacks` (updates that
-could not be applied) and at the dimension (above `inverse_recompute_max_dim`, 30, there is no exact
-recomputation; at d = 50 the drift measured over 1500 generations of a rotated ellipsoid stayed near
-1e-14). A matrix written from Python is not seen by the Woodbury update: `M_inv` then stays stale. `TestFactorUpdates` in `tests/test_c_adaptation.py` measures the drift.
+could not be applied) and at the dimension (above `inverse_recompute_max_dim`, 30, there is no
+scheduled recomputation). For scale: MATRIX with elitism and active at d = 50, on a rotated
+ellipsoid of condition 1e6, seed 1, 1500 generations, gave a largest |M M_inv − I| of 1.2e-14 and no
+fallback (measured during the review of #190). A matrix written from Python is not seen by the
+Woodbury update: `M_inv` then stays stale. `TestFactorUpdates` in `tests/test_c_adaptation.py`
+measures the drift.
 
 ### Results differ between machines with the same compiler
 
@@ -190,5 +196,5 @@ different routines above the thresholds.
 
 For MATRIX, CHOLESKY, CMSA, COVARIANCE_NO_EIGV and NATURAL_GRADIENT, `metric()` is recomputed only
 when `factor_version` changed. A matrix written from Python is not seen until the next update. For
-COVARIANCE, the metric follows the last decomposition, up to `lazy_update_interval` generations
-behind C. The tests are in `tests/test_c_metric.py`.
+COVARIANCE and COVARIANCE_NO_EIGV, the metric follows the last factorization, up to
+`lazy_update_interval` generations behind C. The tests are in `tests/test_c_metric.py`.

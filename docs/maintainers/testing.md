@@ -134,9 +134,9 @@ never regenerated to make a test pass.
     * **linux gcc 13**: in a container of Ubuntu 24.04, from the checkout of the branch:
 
         ```bash
-        mkdir -p golden-out
-        git ls-files -z | tar --null -czf golden-out/src.tgz -T -
-        docker run --rm --platform linux/amd64 -v "$PWD/golden-out:/out" \
+        out=$(mktemp -d)   # outside the checkout
+        git ls-files -z | tar --null -czf "$out/src.tgz" -T -
+        docker run --rm --platform linux/amd64 -v "$out:/out" \
           -e MODCMA_GOLDEN_COMMIT="$(git rev-parse --short HEAD)" ubuntu:24.04 bash -c '
           set -e
           export DEBIAN_FRONTEND=noninteractive
@@ -146,7 +146,8 @@ never regenerated to make a test pass.
           cp -r /src/tests /work/tests && cd /work
           name=$(/venv/bin/python -c "from tests import golden; print(golden.platform_name())")
           /venv/bin/python -m tests.golden write --fixture "/out/$name.json"'
-        cp golden-out/linux-x86_64-gcc13.3.0-glibc2.39.json tests/data/golden/
+        cp "$out/linux-x86_64-gcc13.3.0-glibc2.39.json" tests/data/golden/
+        rm -rf "$out"
         ```
 
         The package is installed from the tracked files only (no build directory, no editable
