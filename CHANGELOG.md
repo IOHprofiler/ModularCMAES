@@ -716,3 +716,9 @@ change results, compared on BBOB before and after (`tests/statistical.py`):
   TPA_INPLACE counted as the best point, a NaN reference of MSR as better than every offspring,
   and a NaN point of TPA as a tie. Results change only when the objective returns NaN; the golden
   trajectories are bit-identical.
+* `RESAMPLE` with a fixed coordinate (lb_i == ub_i) evaluated points outside the box (#201): it drew
+  a sample again while any coordinate was outside, and no sample hits a fixed value, so every point
+  failed the 5d tries and was evaluated as it was (594 of 595 points with d = 2, lb = (−5, 1),
+  ub = (5, 1)). The fixed coordinate is now set to lb_i, as by the other corrections (#133), and
+  only the other coordinates decide whether to sample again. The other corrections were checked
+  with the same box: they kept every point in it.

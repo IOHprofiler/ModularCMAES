@@ -72,7 +72,9 @@ to every finite bound.
 A coordinate with `lb[i] == ub[i]` (finite) is a fixed variable: it holds a parameter constant
 while the others are tuned. Every correction puts a value that leaves the box at `lb[i]`, without
 dividing by the width, which is zero (as for a coordinate with an infinite bound, the method is
-replaced by `SATURATE`).
+replaced by `SATURATE`). `RESAMPLE` too: no sample hits a fixed value, so it sets the coordinate
+to `lb[i]` and samples the point again only for the other coordinates (before #201 every point
+was evaluated outside the box, after the 5 × d tries).
 
 An empty coordinate is rejected with a `ValueError`: `lb[i] > ub[i]`, `lb[i] = +inf`,
 `ub[i] = -inf` (so also `lb[i] = ub[i] = ±inf`, whose width is NaN), or a NaN bound. The
@@ -116,7 +118,7 @@ follows it when it is set.
 ## The options
 
 <!-- options: CorrectionMethod -->
-**`modcma.options.CorrectionMethod`**: What happens to a sample outside the box bounds (`Modules.bound_correction`; default NONE). The bounds are `Settings.lb` and `Settings.ub` (default [-5, 5] in every coordinate). The methods other than RESAMPLE move each coordinate that is out of bounds into [lb, ub]; the mutation vector of the sample is then recomputed from the corrected point, so the adaptation learns from the point that was evaluated. The methods are those of Caraffini, Kononova & Corne (2019), "Infeasibility and structural bias in differential evolution". Bounds may be infinite; each coordinate and each side is corrected separately, and an infinite bound is never crossed. MIRROR, COTN, UNIFORM_RESAMPLE and TOROIDAL need the width ub - lb: in a coordinate with one infinite bound they set a coordinate that crosses the finite bound to that bound, as SATURATE does. A fixed coordinate (lb = ub) is set to that value by every method but NONE and RESAMPLE.
+**`modcma.options.CorrectionMethod`**: What happens to a sample outside the box bounds (`Modules.bound_correction`; default NONE). The bounds are `Settings.lb` and `Settings.ub` (default [-5, 5] in every coordinate). The methods other than RESAMPLE move each coordinate that is out of bounds into [lb, ub]; the mutation vector of the sample is then recomputed from the corrected point, so the adaptation learns from the point that was evaluated. The methods are those of Caraffini, Kononova & Corne (2019), "Infeasibility and structural bias in differential evolution". Bounds may be infinite; each coordinate and each side is corrected separately, and an infinite bound is never crossed. MIRROR, COTN, UNIFORM_RESAMPLE and TOROIDAL need the width ub - lb: in a coordinate with one infinite bound they set a coordinate that crosses the finite bound to that bound, as SATURATE does. A fixed coordinate (lb = ub) is set to that value by every method but NONE; RESAMPLE samples a point again only for the other coordinates (#201).
 
 | value | |
 |---|---|

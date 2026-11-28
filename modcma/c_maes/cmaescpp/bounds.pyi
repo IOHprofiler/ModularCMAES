@@ -47,7 +47,7 @@ class BoundCorrection:
         """
         The corrected point: the coordinates of xi where oob is True moved into [lb, ub], the others unchanged.
 
-        Coordinates with two finite bounds are corrected by the method; a coordinate with one infinite bound is set to the finite bound it crossed, as SATURATE does, and a fixed coordinate (lb_i = ub_i) to lb_i (#144). NONE and RESAMPLE return xi unchanged.
+        Coordinates with two finite bounds are corrected by the method; a coordinate with one infinite bound is set to the finite bound it crossed, as SATURATE does, and a fixed coordinate (lb_i = ub_i) to lb_i (#144). NONE returns xi unchanged; RESAMPLE sets only a fixed coordinate to lb_i, the sample is drawn again for the others (#201).
 
         Parameters
         ----------
@@ -127,7 +127,7 @@ class BoundCorrection:
 
 class Resample(BoundCorrection):
     """
-    Sample again (`CorrectionMethod.RESAMPLE`): an individual outside the bounds is drawn again, up to 5 d times (a mirrored pair as one), and kept as it is after that. Every rejected sample counts in `n_out_of_bounds`.
+    Sample again (`CorrectionMethod.RESAMPLE`): an individual outside the bounds is drawn again, up to 5 d times (a mirrored pair as one), and kept as it is after that. Every rejected sample counts in `n_out_of_bounds`. A fixed coordinate (lb = ub), which no sample hits, is set to lb first, as by the other corrections; only the other coordinates decide whether the point is drawn again (#201).
 
     Keeps the shape of the distribution inside the box; costs samples, not evaluations. A point still outside after the last try is evaluated, and can be selected, but never becomes `es.p.stats.global_best`, the best solution of the optimizer and what `fmin` returns (#168).
     """

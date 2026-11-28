@@ -457,6 +457,37 @@ class TestDegenerateBox(unittest.TestCase):
                 self.assertFalse(np.isnan(X).any())
                 self.assertTrue(np.all(X[:, 1] == 1.0))
 
+    def test_fixed_coordinate_resample(self):
+        # #201: RESAMPLE drew every sample again while it was outside the box, also for the fixed
+        # coordinate, which no sample hits: after 5 d tries the point was evaluated outside the
+        # box (594 of 595 points, the box of the issue). The fixed coordinate is set to lb_i, as
+        # by the other corrections; the others are sampled again. RESAMPLE still evaluates a
+        # point outside the box after 5 d tries in the other coordinates (sigma0 = 2 in a width
+        # of 1 here), so only the fixed coordinate is checked
+        for modules in (dict(), dict(mirrored="MIRRORED"), dict(mirrored="PAIRWISE"),
+                        dict(ssa="TPA"), dict(sequential_selection=True), dict(elitist=True)):
+            with self.subTest(**modules):
+                es, X = evaluated_both(
+                    self, self.sphere, 3, bound_correction="RESAMPLE", lb=self.lb, ub=self.ub,
+                    budget=200, sigma0=2.0, **modules,
+                )
+                self.assertFalse(np.isnan(X).any())
+                self.assertTrue(np.all(X[:, 1] == 1.0))
+                self.assertEqual(es.p.stats.global_best.x[1], 1.0)
+
+    def test_the_box_of_issue_201(self):
+        # d = 2, lb = (-5, 1), ub = (5, 1): every correction evaluates only points in the box
+        lb, ub = np.array([-5.0, 1.0]), np.array([5.0, 1.0])
+        for name in CORRECTIONS + ("RESAMPLE",):
+            for modules in (dict(), dict(mirrored="MIRRORED"), dict(ssa="TPA")):
+                with self.subTest(method=name, **modules):
+                    es, X = evaluated_both(
+                        self, self.sphere, 2, bound_correction=name, lb=lb, ub=ub, budget=600,
+                        **modules,
+                    )
+                    self.assertTrue(np.all(inside(X, lb, ub)))
+                    self.assertEqual(es.p.stats.global_best.y, 1.0)
+
     def test_empty_coordinate_in_settings(self):
         cases = {
             "lb = ub = inf": ([INF, 0.0], [INF, 1.0]),

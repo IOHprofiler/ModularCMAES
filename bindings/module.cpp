@@ -445,7 +445,8 @@ void define_options(nb::module_ &main)
         "infinite bound is never crossed. MIRROR, COTN, UNIFORM_RESAMPLE and TOROIDAL need the "
         "width ub - lb: in a coordinate with one infinite bound they set a coordinate that "
         "crosses the finite bound to that bound, as SATURATE does. A fixed coordinate (lb = ub) "
-        "is set to that value by every method but NONE and RESAMPLE.")
+        "is set to that value by every method but NONE; RESAMPLE samples a point again only for "
+        "the other coordinates (#201).")
         .value("NONE",
                CorrectionMethod::NONE,
                "No correction, the default: points outside the bounds are evaluated as they are "
