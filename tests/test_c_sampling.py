@@ -312,7 +312,8 @@ class TestSobolSequence(unittest.TestCase):
             np.testing.assert_array_equal(self.first_generation(d), alone[d])
         q = np.zeros(3)
         cmaescpp._internal.i8_sobol(3, 5, q)
-        np.testing.assert_array_equal(q, [0.875, 0.875, 0.125])  # scipy qmc.Sobol(3, scramble=False)
+        # point 5, as scipy.stats.qmc.Sobol(3, scramble=False)
+        np.testing.assert_array_equal(q, [0.875, 0.875, 0.125])
 
     def test_samplers_in_threads(self):
         # The tables were function statics, shared by every sampler: optimizers created at once

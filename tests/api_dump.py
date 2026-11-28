@@ -18,10 +18,10 @@ runs the comparison.
 The reference, ``tests/data/api/pybind11.json``, is the API of the release 1.2.0 (pybind11): the
 dump of the wheel ``modcma-1.2.0-cp312-cp312-macosx_11_0_arm64.whl`` from PyPI, sha256
 e7f85932318ef4f183eb6ddfd759c3d5dd9f688931356ec8e791b04e6a22996a, installed with ``pip`` in a
-separate Python 3.12 environment and dumped with this script (#195). Until #195 it was the API of commit 41f7544 (T1.1), 46 commits after the
-release, which missed the changes between the two (``Modules.repelling_restart``; the
-constructors of ``SequentialSelection`` and ``Weights``; ``SequentialSelection.break_conditions``)
-and held names that were never released.
+separate Python 3.12 environment and dumped with this script (#195). Until #195 it was the API
+of commit 41f7544 (T1.1), 46 commits after the release, which missed the changes between the two
+(``Modules.repelling_restart``; the constructors of ``SequentialSelection`` and ``Weights``;
+``SequentialSelection.break_conditions``) and held names that were never released.
 """
 
 import argparse
