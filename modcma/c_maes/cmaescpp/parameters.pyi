@@ -68,7 +68,7 @@ class Modules:
         """
         bool, default False: sequential selection (Brockhoff et al.).
 
-        The evaluation of a generation stops at the first individual, from index mu on (0-based), that improves on the best of the previous generation; the rest of the generation is not evaluated. With PAIRWISE from index 2 mu on, and only after a complete pair. Not in the first generation of a run, which has no previous one. Settings turns it off for a (1+1)-ES.
+        The evaluation of a generation stops at the first individual that improves on the best of the previous generation, once at least mu individuals are evaluated (the framework paper); the rest of the generation is not evaluated. With PAIRWISE only after a complete pair: at least mu individuals, rounded up to even. Not in the first generation of a run, which has no previous one. Before 2.0 at least mu + 1, and 2 mu + 2 with PAIRWISE (#197). Settings turns it off for a (1+1)-ES.
         """
 
     @sequential_selection.setter
@@ -437,9 +437,9 @@ class Stats:
     @property
     def success_ratio(self) -> float:
         """
-        The smoothed rate of successful generations.
+        The smoothed success rate.
 
-        A generation is a success when its best individual is better than the best of the run so far (with elitism, the parent); counted once per generation. An exponential moving average with weight 1/12, starting at 2/11. Used by the success rule step-size adaptation (SR) and by the update of the evolution path in the (1+1) configuration (lambda0 = 1).
+        The success rate of a generation is the share of its evaluated offspring that are better than the best of the run so far (with elitism, the parent); with lambda = 1, whether the offspring is. An exponential moving average with weight c_p = p_t lambda / (2 + p_t lambda), p_t = 2/11 (1/12 for lambda = 1), starting at 2/11 (Igel, Hansen & Roth 2007). Used by the success rule step-size adaptation (SR) and by the update of the evolution path in the (1+1) configuration (lambda0 = 1). Before 2.0 a generation counted one success when its best individual beat the best so far, with weight 1/12 for every lambda (#205).
         """
 
     @success_ratio.setter
@@ -560,7 +560,7 @@ class Weights:
         """
         The learning rate of the rank-mu update of the matrix.
 
-        Default min(1 - c1, acov (mueff - 2 + 1 / mueff) / ((d + 2)^2 + acov mueff / 2)), as `cmaes` 0.13 (Hansen, arXiv:1604.00772v2, Table 1, Eq. (58), and pycma add 1/4 to mueff - 2 + 1 / mueff); for SEPARABLE pycma's separable rate min(1 - c1, (0.25 + mueff + 1 / mueff - 2) / (d + 4 sqrt(d) + mueff / 2)) (cmu_sep of CMA_diagonal, pycma 4.6.0), so that c1 + cmu <= 1; 2 / (d^2 + 6) for lambda0 = 1.
+        Default min(1 - c1, acov (1/4 + mueff + 1 / mueff - 2) / ((d + 2)^2 + acov mueff / 2)) (Hansen, arXiv:1604.00772v2, Table 1, Eq. (58); pycma 4.6, whose rankmu_offset is the 1/4). Before 2.0 the 1/4 was missing, as in `cmaes` 0.13 (#205). For SEPARABLE pycma's separable rate min(1 - c1, (0.25 + mueff + 1 / mueff - 2) / (d + 4 sqrt(d) + mueff / 2)) (cmu_sep of CMA_diagonal, pycma 4.6.0), so that c1 + cmu <= 1; 2 / (d^2 + 6) for lambda0 = 1.
         """
 
     @cmu.setter
@@ -786,7 +786,7 @@ class Settings:
         cc : float, optional
             The learning rate of the evolution path pc, in (0, 1]. Default (4 + mueff / dim) / (dim + 4 + 2 mueff / dim) (see Weights.cc).
         cmu : float, optional
-            The learning rate of the rank-mu update, in [0, 1]. Default min(1 - c1, acov (mueff - 2 + 1 / mueff) / ((dim + 2)^2 + acov mueff / 2)) (see Weights.cmu).
+            The learning rate of the rank-mu update, in [0, 1]. Default min(1 - c1, acov (1/4 + mueff + 1 / mueff - 2) / ((dim + 2)^2 + acov mueff / 2)) (see Weights.cmu).
         c1 : float, optional
             The learning rate of the rank-one update, in [0, 1]; with cmu, c1 + cmu <= 1. Default acov / ((dim + 1.3)^2 + mueff) (see Weights.c1).
         damps : float, optional

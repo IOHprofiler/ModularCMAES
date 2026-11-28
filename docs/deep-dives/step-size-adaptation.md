@@ -42,16 +42,17 @@ logistic and double-Weibull transformations their own, not √d as before 2.0
 **What modcma does.** Two extra points per generation, x± = m ± ½σ⟨y⟩: half the last step of
 the mean, with ⟨y⟩ = Δm the last mean shift in units of the step size (as for [CSA](#csa)) and σ
 the step size that sampled it. They are evaluated with the population (in its first batch: they
-do not depend on its values); s ← (1 − c)s + c·r with r = −0.5 when f(x−) < f(x+), 0.5 when
-f(x+) < f(x−) and 0 on a tie, c = 0.3, then σ ← σ·eˢ. With ask–tell, `ask()` returns λ + 2
+do not depend on its values); s ← (1 − c)s + c·r with r = −0.5 + β when f(x−) < f(x+), 0.5 when
+f(x+) < f(x−) and 0 on a tie, c = 0.3, then σ ← σ·eˢ (β = `b_tpa` = 0 by default). With ask–tell, `ask()` returns λ + 2
 points (λ with elitism after a generation that kept every parent, [below](#tpa-with-elitism)).
 
 **Compared with Hansen (2008).** The paper's test points are x± = m ± α σ⟨y⟩ with α = 0.5
 (Eqs. (8), (9), (13)) and the σ that sampled the generation ("the original step-size is used for
 updating m", Sec. 2.2). A full-length step "extends the step further" and biases the step size
-low, so the paper takes half of it. Its update is α_s ← (1 − c)α_s + c α_act with α_act = −α′ when
-x− is better and α′ otherwise (Eq. (10), α′ = 0.5, β = 0), σ ← σ exp(α_s), c = 0.3: modcma's, but
-for the tie. Before #167 the points were m ± σ_new⟨y⟩, about one step of the mean (between 0.6 and
+low, so the paper takes half of it. Its update is α_s ← (1 − c)α_s + c α_act with α_act = −α′ + β
+when x− is better and α′ otherwise (Eq. (10), α′ = 0.5, β = 0), σ ← σ exp(α_s), c = 0.3: modcma's,
+but for the tie. Before 2.0 `b_tpa` (β) was added to the other case, α′ + β; with the default 0
+the two agree (#205). Before #167 the points were m ± σ_new⟨y⟩, about one step of the mean (between 0.6 and
 1.65 steps), from the Python implementation of the framework and ModEA, which used exactly one
 step. On BBOB (f1, f2, f10, f15; d = 5 and 20; 15 runs) the length changed the evaluations by 2 %
 or less, within the noise (#167).
@@ -226,11 +227,22 @@ exceeded 2 for µ_eff > 2.22√d, which made p_σ NaN.
 
 **What modcma does.**
 
-* p ← (1 − 1/12)p + (1/12)·[the best of the generation beats the best of the run so far];
+* p ← (1 − c_p)p + c_p·λ_succ/n, with λ_succ the number of the n evaluated offspring of the
+  generation that beat the best of the run so far, and c_p = p_t λ/(2 + p_t λ), p_t = 2/11;
 * σ ← σ·exp((p − 2/11)/((1 − 2/11)·damps)), damps = 1 + d/2.
 
-For λ = 1 the best of the run is the parent, so this is the success rule of the (1+1)-CMA-ES
-(Igel et al. 2006), which the Settings select automatically.
+For λ = 1 the best of the run is the parent and c_p = 1/12, so this is the success rule of the
+(1+1)-CMA-ES (Igel, Suttorp & Hansen 2006, Algorithm 1 and Table 1), which the Settings select
+automatically. For λ > 1 the success rate λ_succ/λ and c_p are those of the (1+λ)-CMA-ES of Igel,
+Hansen & Roth (2007), as DEAP implements it (`cma.StrategyOnePlusLambda`, which counts the
+offspring at least as good as the parent; modcma counts the strictly better ones, as before). That
+rule's target success rate, 1/(5 + √λ/2), and damping, 1 + d/(2λ), also depend on λ; modcma keeps
+2/11 and 1 + d/2. The paper itself was not available to check (paywalled); its λ = 1 case
+(p_t = 2/11, c_p = p_t/(2 + p_t) = 1/12) is in Igel, Suttorp & Hansen (2007, EMO), Sec. 4.
+
+Before #205 a generation counted one success when its best offspring beat the best so far, with
+c_p = 1/12 for every λ: the (1+1) value. The maintainer decided on the λ-dependent c_p provided
+that SR counts successes as the (1+λ) rule does; it did not, so the count changed too.
 
 **SR is designed for elitist selection.** In the (1+1)-ES a success means beating the parent, and
 the parent is always the best point so far. modcma also allows SR without elitism, and then
@@ -238,7 +250,8 @@ measures success against the best of the run, which takes the parent's role. It 
 rule under comma selection; the median success rule (MSR, Ait ElHara et al. 2013) was proposed
 for exactly that setting.
 
-The success ratio is counted once per generation and is not reset at a restart. The points
+The success ratio is updated once per generation and is not reset at a restart; c_p follows the λ
+of each run. The points
 evaluated outside the generation (TPA's two points, the centers of mass that end the runs) do not
 count; before 2.0 they did.
 
