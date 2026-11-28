@@ -236,7 +236,8 @@ void define_options(nb::module_ &main)
                "power of 2 <= 2e6 / d) points with the default constants; at d = 1000, N = 1024: "
                "after 42 generations of the default lambda = 24. Only for d <= 1111, the size of "
                "the table of direction numbers: Settings rejects a larger d (ValueError, "
-               "#199).")
+               "#199). Each sampler computes its points with tables of its own: two optimizers, "
+               "also in two threads, do not interfere (#200).")
         .value("HALTON",
                BaseSampler::HALTON,
                "Points of the Halton sequence (Halton 1960), scrambled with random digit "
@@ -751,15 +752,17 @@ void define_utils(nb::module_ &main)
         [](int dim_num, long long seed, nb::ndarray<double, nb::ndim<1>, nb::c_contig> quasi) {
             if (dim_num >= 1 && quasi.shape(0) < static_cast<size_t>(dim_num))
                 throw nb::value_error("quasi must hold at least dim_num numbers");
-            i8_sobol(dim_num, &seed, quasi.data());
+            // A state of its own (#200): the point is computed from the start of the sequence
+            const auto state = std::make_unique<sobol::State>();
+            i8_sobol(dim_num, &seed, quasi.data(), *state);
             return seed;
         },
         nb::arg("dim_num"),
         nb::arg("seed"),
         nb::arg("quasi"),
         "Write the next point of the Sobol sequence into quasi and return the next seed.\n\n"
-        "The routine keeps its tables in static variables: calls from several threads at once "
-        "are not safe.\n\n"
+        "Each call computes the point with tables of its own, from the start of the sequence "
+        "(#200), so calls from several threads are safe.\n\n"
         "Parameters\n"
         "----------\n"
         "dim_num : int\n"

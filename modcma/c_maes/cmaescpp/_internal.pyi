@@ -13,7 +13,7 @@ def i8_sobol(dim_num: int, seed: int, quasi: Annotated[NDArray[numpy.float64], d
     """
     Write the next point of the Sobol sequence into quasi and return the next seed.
 
-    The routine keeps its tables in static variables: calls from several threads at once are not safe.
+    Each call computes the point with tables of its own, from the start of the sequence (#200), so calls from several threads are safe.
 
     Parameters
     ----------

@@ -83,7 +83,7 @@ int i8_bit_lo0(long long int n)
 
 //****************************************************************************80
 
-void i8_sobol(int dim_num, long long int *seed, Float quasi[])
+void i8_sobol(int dim_num, long long int *seed, Float quasi[], sobol::State &state)
 
 //****************************************************************************80
 //
@@ -167,7 +167,9 @@ void i8_sobol(int dim_num, long long int *seed, Float quasi[])
 //
 //    Output, Float QUASI[DIM_NUM], the next quasirandom vector.
 //
-//  modcma: an invalid input throws instead of ending the process (#199).
+//  modcma: the variables that were static are in STATE (#200), so that two samplers, also in
+//  two threads, do not share them; and an invalid input throws instead of ending the process
+//  (#199).
 //
 {
 #define DIM_MAX2 1111
@@ -182,20 +184,21 @@ void i8_sobol(int dim_num, long long int *seed, Float quasi[])
     //
     // static long long int atmost = 4611686018427387903;
     //
-    static_assert(DIM_MAX2 == sobol::max_dim);
-    static int dim_num_save = 0;
+    static_assert(DIM_MAX2 == sobol::max_dim && LOG_MAX == sobol::log_max);
+    int &dim_num_save = state.dim_num_save;
     long long int i;
     bool includ[LOG_MAX];
-    static bool initialized = false;
+    bool &initialized = state.initialized;
     long long int j;
     long long int j2;
     long long int k;
     long long int l;
-    static long long int lastq[DIM_MAX2];
+    long long int(&lastq)[DIM_MAX2] = state.lastq;
     long long int m;
-    static long long int maxcol;
+    long long int &maxcol = state.maxcol;
     long long int newv;
-    static long long int poly[DIM_MAX2] = {
+    // Read only: initialized at compile time, shared safely
+    static const long long int poly[DIM_MAX2] = {
         1,     3,     7,     11,    13,    19,    25,    37,    59,    47,    61,    55,    41,
         67,    97,    91,    109,   103,   115,   131,   193,   137,   145,   143,   241,   157,
         185,   167,   229,   171,   213,   191,   253,   203,   211,   239,   247,   285,   369,
@@ -282,10 +285,10 @@ void i8_sobol(int dim_num, long long int *seed, Float quasi[])
         15937, 15955, 15973, 15977, 16011, 16035, 16061, 16069, 16087, 16093, 16097, 16121, 16141,
         16153, 16159, 16165, 16183, 16189, 16195, 16197, 16201, 16209, 16215, 16225, 16259, 16265,
         16273, 16299, 16309, 16355, 16375, 16381};
-    static Float recipd;
-    static long long int seed_save = -1;
+    Float &recipd = state.recipd;
+    long long int &seed_save = state.seed_save;
     long long int seed_temp;
-    static long long int v[DIM_MAX2][LOG_MAX];
+    long long int(&v)[DIM_MAX2][LOG_MAX] = state.v;
 
     if (!initialized || dim_num != dim_num_save)
     {

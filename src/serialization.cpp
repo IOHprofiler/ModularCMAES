@@ -838,9 +838,10 @@ struct Access
             {
                 cache.n_samples = n_samples;
                 cache.cache.assign(n_samples * d, 0.0);
+                const auto state = std::make_unique<sobol::State>();
                 long long seed = 2;
                 for (size_t i = 0; i < n_samples; i++)
-                    i8_sobol(static_cast<int>(d), &seed, cache.cache.data() + i * d);
+                    i8_sobol(static_cast<int>(d), &seed, cache.cache.data() + i * d, *state);
             }
             return s;
         }

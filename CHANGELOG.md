@@ -691,3 +691,10 @@ change results, compared on BBOB before and after (`tests/statistical.py`):
   (`ValueError` naming the limit), also when the optimizer is created after `settings.modules` was
   changed in place; `sampling.Sobol` raises `ValueError` and a Sobol index that needs more than 62
   bits `OverflowError`, instead of `exit()`.
+* The Sobol sequence kept its tables in function statics, shared by every `SOBOL` sampler of the
+  process (#200). Created one after another the samplers did not interfere, but created at once in
+  threads of the free-threaded build they raced: 8 optimizers of d = 20 to 27 created in threads
+  gave other first generations than each created alone (3 of 3 tries, Python 3.14t). The tables
+  are now a state of each sampler, used while it computes its points; the points are unchanged
+  (the golden trajectories are bit-identical). `_internal.i8_sobol` computes each point with a
+  state of its own.
