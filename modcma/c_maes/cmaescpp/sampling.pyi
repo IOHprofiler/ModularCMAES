@@ -124,7 +124,7 @@ class Sobol(Sampler):
 
     def __init__(self, d: int) -> None:
         """
-        Samples of dimension d, at most 1111 (the table of direction numbers): a larger d terminates the process.
+        Samples of dimension d, at most 1111 (the table of direction numbers): a larger d raises ValueError (#199).
         """
 
     def __call__(self) -> Annotated[NDArray[numpy.float64], dict(shape=(None,), order='C')]:

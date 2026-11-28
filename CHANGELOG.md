@@ -686,3 +686,8 @@ change results, compared on BBOB before and after (`tests/statistical.py`):
   Setting `mu` or `lamb` now calls `resize_population(mu, lamb)`, so a run continues as one created
   with that µ0 (or λ0), and a µ below 1 or above λ (a λ below µ) raises `ValueError`;
   `resize_population` itself rejects µ > λ, for which the weights wrapped around (size_t).
+* `sampler=SOBOL` with d > 1111 ended the Python process: the Sobol sequence (`src/sobol.cpp`) has
+  direction numbers for 1111 dimensions and called `exit(1)` (#199). `Settings` now rejects it
+  (`ValueError` naming the limit), also when the optimizer is created after `settings.modules` was
+  changed in place; `sampling.Sobol` raises `ValueError` and a Sobol index that needs more than 62
+  bits `OverflowError`, instead of `exit()`.

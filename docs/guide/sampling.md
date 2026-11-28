@@ -75,7 +75,7 @@ for name, modules in configs.items():
 | value | |
 |---|---|
 | `UNIFORM` | Pseudo-random uniform numbers (mt19937, the optimizer's own generator), the default. With the GAUSSIAN transformation: ordinary random normal samples, which `Settings.fast_sampling` replaces by a faster generator. |
-| `SOBOL` | Points of the Sobol sequence (Sobol' 1967). A cache of points (see `constants.cache_max_doubles`) is computed when the sampler is created and drawn in a random order, which repeats after all of them: N = max(128, the largest power of 2 <= 2e6 / d) points with the default constants; at d = 1000, N = 1024: after 42 generations of the default lambda = 24. Only for d <= 1111, the size of the table of direction numbers: with a larger d, creating the sampler ends the process. |
+| `SOBOL` | Points of the Sobol sequence (Sobol' 1967). A cache of points (see `constants.cache_max_doubles`) is computed when the sampler is created and drawn in a random order, which repeats after all of them: N = max(128, the largest power of 2 <= 2e6 / d) points with the default constants; at d = 1000, N = 1024: after 42 generations of the default lambda = 24. Only for d <= 1111, the size of the table of direction numbers: Settings rejects a larger d (ValueError, #199). |
 | `HALTON` | Points of the Halton sequence (Halton 1960), scrambled with random digit permutations. |
 <!-- /options -->
 

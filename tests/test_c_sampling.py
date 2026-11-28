@@ -280,5 +280,24 @@ class TestPortableRandomness(unittest.TestCase):
                 self.assertGreater(len(set(np.diff(values[:64]) % n)), 2)
 
 
+class TestSobolSequence(unittest.TestCase):
+    """The Sobol sequence: its dimension limit (#199) and the state of each sampler (#200)"""
+
+    def test_a_dimension_above_the_table_raises(self):
+        # The table of direction numbers has 1111 dimensions; above, the process ended (exit(1))
+        with self.assertRaisesRegex(ValueError, "at most d = 1111"):
+            settings_from_dict(1112, sampler="SOBOL")
+        settings = Settings(1200)
+        settings.modules.sampler = cmaescpp.options.BaseSampler.SOBOL  # not checked in place
+        with self.assertRaisesRegex(ValueError, "at most d = 1111"):
+            ModularCMAES(settings)
+        with self.assertRaisesRegex(ValueError, "between 1 and 1111"):
+            sampling.Sobol(1112)
+        with self.assertRaisesRegex(ValueError, "between 1 and 1111"):
+            cmaescpp._internal.i8_sobol(0, 2, np.zeros(1))
+        self.assertEqual(ModularCMAES(settings_from_dict(1111, sampler="SOBOL")).ask().shape[1],
+                         1111)
+
+
 if __name__ == "__main__":
     unittest.main()

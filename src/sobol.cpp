@@ -1,6 +1,8 @@
 #include "common.hpp"
 #include <cstdlib>
 #include <iostream>
+#include <stdexcept>
+#include <string>
 
 using namespace std;
 
@@ -165,6 +167,8 @@ void i8_sobol(int dim_num, long long int *seed, Float quasi[])
 //
 //    Output, Float QUASI[DIM_NUM], the next quasirandom vector.
 //
+//  modcma: an invalid input throws instead of ending the process (#199).
+//
 {
 #define DIM_MAX2 1111
 #define LOG_MAX 62
@@ -178,6 +182,7 @@ void i8_sobol(int dim_num, long long int *seed, Float quasi[])
     //
     // static long long int atmost = 4611686018427387903;
     //
+    static_assert(DIM_MAX2 == sobol::max_dim);
     static int dim_num_save = 0;
     long long int i;
     bool includ[LOG_MAX];
@@ -13536,12 +13541,12 @@ void i8_sobol(int dim_num, long long int *seed, Float quasi[])
         //
         if (dim_num < 1 || DIM_MAX2 < dim_num)
         {
-            cout << "\n";
-            cout << "I8_SOBOL - Fatal error!\n";
-            cout << "  The spatial dimension DIM_NUM should satisfy:\n";
-            cout << "    1 <= DIM_NUM <= " << DIM_MAX2 << "\n";
-            cout << "  But this input value is DIM_NUM = " << dim_num << "\n";
-            exit(1);
+            // It ended the process (exit(1), #199). Thrown before the state changes further: v
+            // is reinitialized at the next call
+            initialized = false;
+            throw std::invalid_argument("the Sobol sequence needs a dimension between 1 and " +
+                                        std::to_string(DIM_MAX2) + " (its table of direction " +
+                                        "numbers), got " + std::to_string(dim_num));
         }
 
         dim_num_save = dim_num;
@@ -13691,13 +13696,10 @@ void i8_sobol(int dim_num, long long int *seed, Float quasi[])
     //
     if (maxcol < l)
     {
-        cout << "\n";
-        cout << "I8_SOBOL - Fatal error!\n";
-        cout << "  The value of SEED seems to be too large!\n";
-        cout << "  SEED =   " << *seed << "\n";
-        cout << "  MAXCOL = " << maxcol << "\n";
-        cout << "  L =      " << l << "\n";
-        exit(2);
+        // It ended the process (exit(2), #199)
+        throw std::overflow_error("the Sobol sequence has no point at index " +
+                                  std::to_string(*seed) + ": the index needs more than " +
+                                  std::to_string(maxcol) + " bits");
     }
     //
     //  Calculate the new components of QUASI.

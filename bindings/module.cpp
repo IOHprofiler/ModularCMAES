@@ -235,8 +235,8 @@ void define_options(nb::module_ &main)
                "in a random order, which repeats after all of them: N = max(128, the largest "
                "power of 2 <= 2e6 / d) points with the default constants; at d = 1000, N = 1024: "
                "after 42 generations of the default lambda = 24. Only for d <= 1111, the size of "
-               "the table of direction numbers: with a larger d, creating the sampler ends the "
-               "process.")
+               "the table of direction numbers: Settings rejects a larger d (ValueError, "
+               "#199).")
         .value("HALTON",
                BaseSampler::HALTON,
                "Points of the Halton sequence (Halton 1960), scrambled with random digit "
@@ -749,7 +749,7 @@ void define_utils(nb::module_ &main)
     m.def(
         "i8_sobol",
         [](int dim_num, long long seed, nb::ndarray<double, nb::ndim<1>, nb::c_contig> quasi) {
-            if (quasi.shape(0) < static_cast<size_t>(dim_num))
+            if (dim_num >= 1 && quasi.shape(0) < static_cast<size_t>(dim_num))
                 throw nb::value_error("quasi must hold at least dim_num numbers");
             i8_sobol(dim_num, &seed, quasi.data());
             return seed;
@@ -764,7 +764,7 @@ void define_utils(nb::module_ &main)
         "----------\n"
         "dim_num : int\n"
         "    The dimension of the point, 1 to 1111 (the size of the table of direction numbers; "
-        "outside this range the routine ends the process).\n"
+        "otherwise ValueError, #199).\n"
         "seed : int\n"
         "    The position in the sequence (the `sampling.Sobol` sampler starts at 2).\n"
         "quasi : numpy.ndarray\n"

@@ -40,6 +40,7 @@ change of λ to or from 1 when it is created ([settings](settings.md#changing-th
 | `UNIFORM`, `NOVELTY_WEIGHTED`, `MAXIMIN_TABOO` with an infinite bound | in that coordinate, the centers are uniform in x0 ± 2σ0, shifted inside a finite bound ([restarts](restarts.md#where-a-restart-begins)) |
 | `C0` with `matrix_adaptation=SEPARABLE` | only the diagonal of `C0` is used (for the `C0` of `warm_start`, the diagonal covariance of the paper's WS-sep-CMA-ES) |
 | `C0` with `matrix_adaptation=NONE` | rejected (`ValueError`): C stays the identity |
+| `sampler=SOBOL` with d > 1111 | rejected (`ValueError`): the table of direction numbers of the Sobol sequence has 1111 dimensions; creating the sampler ended the process before 2.0 (#199) |
 
 ## Options without effect
 

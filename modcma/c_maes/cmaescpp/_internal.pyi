@@ -18,7 +18,7 @@ def i8_sobol(dim_num: int, seed: int, quasi: Annotated[NDArray[numpy.float64], d
     Parameters
     ----------
     dim_num : int
-        The dimension of the point, 1 to 1111 (the size of the table of direction numbers; outside this range the routine ends the process).
+        The dimension of the point, 1 to 1111 (the size of the table of direction numbers; otherwise ValueError, #199).
     seed : int
         The position in the sequence (the `sampling.Sobol` sampler starts at 2).
     quasi : numpy.ndarray

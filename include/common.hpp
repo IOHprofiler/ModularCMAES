@@ -91,11 +91,19 @@ Float cdf(const Float x);
  */
 Float ppf(const Float x);
 
+namespace sobol
+{
+//! The largest dimension of i8_sobol: the size of its table of direction numbers (Joe and Kuo's
+//! extension of Bratley and Fox, 1988, by Burkardt). Settings rejects SOBOL above it (#199)
+inline constexpr int max_dim = 1111;
+} // namespace sobol
+
 /**
  * @brief Generate a sobol sequence using 8 byte integer numbers.
  * see: sobol.cpp
  *
- * @param dim_num  The dimension of the generated vector
+ * @param dim_num  The dimension of the generated vector, 1 to sobol::max_dim; otherwise
+ * std::invalid_argument (it ended the process, #199)
  * @param seed The current seed of the sobol sequence
  * @param quasi the vector of random numbers in which to place the output
  */
