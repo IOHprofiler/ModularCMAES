@@ -1835,10 +1835,13 @@ void define_es(nb::module_ &main)
         "Two simple evolution strategies, as baselines.\n\n"
         "OnePlusOneES is a (1+1)-ES with a success rule, MuCommaLambdaES a (mu, lambda)-ES with "
         "self-adapted coordinate-wise step sizes. Of the Modules they use only the sampler "
-        "(sampler, sample_transformation, orthogonal) and bound_correction, with the fixed box "
-        "[-5, 5]^d. mirrored samples no pairs here (ModularCMAES forms its mirrored pairs in the "
-        "mutation step, #75); with orthogonal it only changes how the samples are grouped into "
-        "orthogonal blocks. They draw from the global random generator (set_seed).");
+        "(sampler, sample_transformation, orthogonal, mirrored) and bound_correction, with the "
+        "fixed box [-5, 5]^d. With mirrored (MIRRORED or PAIRWISE, which select no pairs here) "
+        "every second sample is the negation of the one before (sampling.Mirrored), as before "
+        "#162 (#202): the samples are drawn one at a time, so a pair can span two generations, "
+        "and in the (1+1)-ES the two samples of a pair are added to the parents of two steps. "
+        "With orthogonal the blocks hold the first sample of each pair. They draw from the "
+        "global random generator (set_seed).");
     using namespace es;
     nb::class_<OnePlusOneES>(
         m,

@@ -722,3 +722,9 @@ change results, compared on BBOB before and after (`tests/statistical.py`):
   ub = (5, 1)). The fixed coordinate is now set to lb_i, as by the other corrections (#133), and
   only the other coordinates decide whether to sample again. The other corrections were checked
   with the same box: they kept every point in it.
+* The baselines `es.OnePlusOneES` and `es.MuCommaLambdaES` ignored `Modules.mirrored` since the
+  change of the mirrored pairs (#75, #162): they mirrored through `sampling.get`, which no longer
+  wraps a `Mirrored` sampler, and with `orthogonal` their blocks kept the size for mirrored pairs
+  (#202). They mirror again as before: with `MIRRORED` or `PAIRWISE`, every second sample is the
+  negation of the one before (`sampling.Mirrored`; in C++ `es::get_sampler`), so the orthogonal
+  blocks hold the first samples of the pairs. Without `mirrored` nothing changes.
