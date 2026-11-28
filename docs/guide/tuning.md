@@ -57,16 +57,18 @@ tuner does not spend evaluations on it.
 | `cs` | `ssa` is `SR` or `SA` (or `lambda0` is 1, which runs `SR`), and `matrix_adaptation` is `NONE`, `CMSA` or `NATURAL_GRADIENT` (`CHOLESKY` reads the path p_σ for h_σ since #160) |
 | `damps` | `ssa` is `TPA`, `XNES`, `MXNES`, `LPXNES` or `SA`, and `lambda0` is above 1 (a (1+1)-ES runs `SR`) |
 | `cc` | `matrix_adaptation` is `NONE`, `MATRIX` or `CMSA` |
-| `cmu`, `c1` | `matrix_adaptation` is `NONE` or `CMSA`, or `NATURAL_GRADIENT` without `active` |
+| `cmu`, `c1` | `matrix_adaptation` is `NONE` or `CMSA`, or `NATURAL_GRADIENT` unless `active` with `weights` `EQUAL` or `EXPONENTIAL` (`Settings` turns `DEFAULT` into `UTILITY` there, whose utilities they do not scale, #203) |
 | `mu0`, `elitist`, `sequential_selection`, `weights`, `ssa` | `lambda0` is 1 (a (1+1)-ES: mu = 1, elitist, equal weights, `SR`; `Settings` overrides them) |
 
-A hyperparameter is inactive only where the C++ code never reads the parameter; the file and line
-(or function) of each reason are in the comment of `_INACTIVE_FOR` in `modcma/c_maes/__init__.py`.
+A hyperparameter is inactive only where the C++ code never reads the parameter; the file and
+function of each reason are in the comment of `_INACTIVE_FOR` in `modcma/c_maes/__init__.py`.
 Where it is read in some combinations only, it stays active, which costs a tuner some budget but
 hides no dimension. For example, `restart_strategy=NONE` still restarts when the adaptation fails,
 so `center_placement` stays active; `cmu` and `c1` scale the negative weights, so they matter for
-`NATURAL_GRADIENT` with `active`. `tests/test_c_tuning.py` checks that changing an inactive
-parameter leaves a run unchanged, for every pair of step-size rule and matrix adaptation.
+`NATURAL_GRADIENT` with `active` and `EQUAL` or `EXPONENTIAL` weights. `tests/test_c_tuning.py`
+checks that changing an inactive parameter leaves a run unchanged, for every pair of step-size
+rule and matrix adaptation, and, over sampled configurations, that `c1` and `cmu` are active
+exactly where changing them changes the adaptation.
 The thresholds of threshold convergence, `ipop_factor` and the other numeric parameters of modules
 are not hyperparameters.
 
@@ -87,6 +89,9 @@ are not hyperparameters.
   * With µ = λ there are no negative weights and no unselected offspring, so `active` and
     `sequential_selection` have nothing to act on. This is a relation of two hyperparameters, not
     a condition.
+  * With `mirrored=PAIRWISE` and µ = λ/2 every negative weight falls on a loser of a pair, which
+    gets none, so `active` (and with `NATURAL_GRADIENT` also `c1` and `cmu`) has no effect. This
+    depends on `mu0` too.
 
 The module part of this space is not a count of distinct variants (see
 [how many variants](modules.md#how-many-variants)): it leaves out `sample_transformation=NONE`,

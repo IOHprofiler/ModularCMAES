@@ -698,3 +698,11 @@ change results, compared on BBOB before and after (`tests/statistical.py`):
   are now a state of each sampler, used while it computes its points; the points are unchanged
   (the golden trajectories are bit-identical). `_internal.i8_sobol` computes each point with a
   state of its own.
+* `get_configspace` made `c1` and `cmu` active for `matrix_adaptation=NATURAL_GRADIENT` with
+  `active` and the `DEFAULT` or `UTILITY` weights (#203). `Settings` turns `DEFAULT` into
+  `UTILITY` there, and the utilities are not scaled by c1 and cmu, so the optimizer did not read
+  them: a tuner searched two dimensions without an effect. They are now active for
+  `NATURAL_GRADIENT` only with `active` and `EQUAL` or `EXPONENTIAL` weights. A test compares the
+  active `c1` and `cmu` with what changes the adaptation, over sampled configurations. The
+  evidence comments of the conditions cite functions instead of line numbers that had gone stale
+  (#215, item 7).

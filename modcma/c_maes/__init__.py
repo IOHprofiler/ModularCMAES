@@ -160,14 +160,17 @@ _EXCLUDED_OPTIONS = {"sample_transformation": ("NONE",)}
 
 #: When a hyperparameter has no effect (#81). Each entry is read from the C++ code: a
 #: hyperparameter is inactive only where the code never reads it. A hyperparameter is active when
-#: any of its parents has an option that is not excluded here. The evidence (src/):
+#: any of its parents has an option that is not excluded here. The evidence, by function (src/;
+#: they cited line numbers, which went stale, #215):
 #:
 #: * `damps`: read only by CSA, MSR, PSR, SR and TPA_INPLACE (mutation.cpp, their `adapt`). TPA
 #:   reads cs, XNES, MXNES, LPXNES read cs, SA neither. No other file reads it (weights.cpp stores
 #:   it, and uses cs for its default only).
-#: * `cc`: read by the path pc of COVARIANCE, COVARIANCE_NO_EIGV (matrix_adaptation.cpp:155, 163),
-#:   SEPARABLE (386, 399), CHOLESKY (558) and the (1+1) path (144, 376, 553), and by the step
-#:   of NATURAL_GRADIENT (822). MATRIX (444-452) and CMSA (624-632) and NONE have no pc.
+#: * `cc`: read by the path pc of COVARIANCE, COVARIANCE_NO_EIGV, SEPARABLE and CHOLESKY
+#:   (matrix_adaptation.cpp: adapt_rank_one_paths, also its (1+1) path one_plus_one_path_update;
+#:   and dhs in CovarianceAdaptation::adapt_covariance_matrix and the adapt_matrix_inner of
+#:   SeparableAdaptation and CholeskyAdaptation), and as the step of NATURAL_GRADIENT
+#:   (NaturalGradientAdaptation::adapt_matrix_inner). MATRIX, CMSA and NONE have no pc.
 #: * `cs`: is read directly by TPA, MSR, PSR and the xNES rules (mutation.cpp, their `adapt`), and
 #:   is the rate of the path ps, at most 1 (`Weights.cs_path`, Adaptation::adapt_ps), for every
 #:   step-size rule. ps is used by CSA (CSA::adapt), by MATRIX (its rank-one update and h_sigma)
@@ -179,24 +182,32 @@ _EXCLUDED_OPTIONS = {"sample_transformation": ("NONE",)}
 #: * `c1`, `cmu`: read by COVARIANCE, COVARIANCE_NO_EIGV (also through `lazy_update_interval`),
 #:   SEPARABLE, MATRIX and CHOLESKY. They also scale the negative weights (Weights::init_weights),
 #:   which the update of every adaptation reads with `active` (for_population_into), so
-#:   NATURAL_GRADIENT reads them only with `active`. NONE and CMSA read no negative weights.
+#:   NATURAL_GRADIENT reads them only with `active`, and only with EQUAL or EXPONENTIAL weights:
+#:   UTILITY keeps its utilities unscaled (`if (!utility)` in Weights::init_weights), and Settings
+#:   turns DEFAULT into UTILITY for NATURAL_GRADIENT with `active` (settings.hpp, F2; #203).
+#:   NONE and CMSA read no negative weights. With mirrored PAIRWISE the negative weights that fall
+#:   on the losers are set to 0 (for_population_into): with the default mu = lambda / 2 every
+#:   negative weight does, so NATURAL_GRADIENT then reads c1 and cmu nowhere either; this depends
+#:   on mu0, and is not a condition.
 #: * `active`: read by every adaptation but NONE and CMSA; Settings switches it off for NONE and
 #:   CMSA (#73) and for lambda0 = 1 (the Settings constructor).
-#: * `mu0`: Settings sets mu = 1 for lambda0 = 1 (settings.hpp:211).
+#: * `mu0`: Settings sets mu = 1 for lambda0 = 1 (the Settings constructor, include/settings.hpp,
+#:   its `if (lambda0 == 1)` block).
 #: * `elitist`, `sequential_selection`, `weights`, `ssa`: Settings overrides them for lambda0 = 1,
-#:   a (1+1)-ES (settings.hpp:209-222). Settings turns COVARIANCE into COVARIANCE_NO_EIGV after
-#:   that, from the `ssa` that runs, SR (settings.hpp:224-232, #131), so `ssa` is never read and
-#:   COVARIANCE with lambda0 = 1 is COVARIANCE_NO_EIGV: forbidden. The (1+1)-ES runs SR, which
-#:   reads `damps` (mutation.cpp:372), so `damps` is active for lambda0 = 1.
-#: * IPOP and BIPOP become RESTART for lambda0 = 1 (settings.hpp:219-221): forbidden.
-#: * `mirrored` PAIRWISE becomes NONE for lambda0 = 1 (settings.hpp:170-171, #136): forbidden.
-#: * `center_placement`, `repelling_type`: used when a run restarts (parameters.cpp:127,
-#:   `Parameters::begin_restart`, repelling.cpp:174). The restart criteria of every strategy but
-#:   STOP include UnableToAdapt (restart_criteria.cpp:403), so NONE restarts when the adaptation
-#:   fails. With STOP the criteria stop the optimizer instead (c_maes.cpp:101, 225-232). The
-#:   other criteria exist from RESTART on (restart_criteria.cpp:405).
-#: * `repelling_metric`: read by CoverageRepelling and AdaptiveRepelling only (repelling.cpp:28,
-#:   47); `repelling.hpp:235` gives `NoRepelling` for NONE.
+#:   a (1+1)-ES (the same block). Settings turns COVARIANCE into COVARIANCE_NO_EIGV after that,
+#:   from the `ssa` that runs, SR (the constructor, after that block, #131), so `ssa` is never
+#:   read and COVARIANCE with lambda0 = 1 is COVARIANCE_NO_EIGV: forbidden. The (1+1)-ES runs SR,
+#:   which reads `damps` (SR::adapt in mutation.cpp), so `damps` is active for lambda0 = 1.
+#: * IPOP and BIPOP become RESTART for lambda0 = 1 (the same block): forbidden.
+#: * `mirrored` PAIRWISE becomes NONE for lambda0 = 1 (the constructor, #136): forbidden.
+#: * `center_placement`, `repelling_type`: used when a run restarts (Parameters::finish_restart
+#:   calls the center placement; Parameters::tell_center_of_mass, Repelling::begin_update). The
+#:   restart criteria of every strategy but STOP include UnableToAdapt (restart::Criteria::get),
+#:   so NONE restarts when the adaptation fails. With STOP the criteria stop the optimizer
+#:   instead (ModularCMAES::stop_flags). The other criteria exist from RESTART on
+#:   (restart::Criteria::get).
+#: * `repelling_metric`: read by CoverageRepelling and AdaptiveRepelling only (TabooPoint::distance
+#:   and archived_metric in repelling.cpp); repelling::get gives `NoRepelling` for NONE.
 _INACTIVE_FOR = {
     "damps": {"ssa": ("TPA", "XNES", "MXNES", "LPXNES", "SA")},
     "cc": {"matrix_adaptation": ("NONE", "MATRIX", "CMSA")},
@@ -210,8 +221,10 @@ _INACTIVE_FOR = {
 }
 #: Modules that Settings overrides for lambda0 = 1
 _ONE_PLUS_ONE_OVERRIDDEN = ("elitist", "sequential_selection", "weights", "ssa")
-#: `c1` and `cmu` also when `active` with these matrix adaptations (see above)
+#: `c1` and `cmu` also when `active` with these matrix adaptations (see above) ...
 _ACTIVE_ONLY_MATRIX = ("NATURAL_GRADIENT",)
+#: ... and these weights, whose negative part c1 and cmu scale (#203)
+_SCALED_NEGATIVE_WEIGHTS = ("EQUAL", "EXPONENTIAL")
 #: Settings switches `active` off with these matrix adaptations (#73 for CMSA)
 _NO_ACTIVE_MATRIX = ("NONE", "CMSA")
 _NO_MATRIX_UPDATE_OF_C = ("NONE", "CMSA", "NATURAL_GRADIENT")
@@ -260,6 +273,7 @@ def _add_conditions(cspace: ConfigurationSpace, options: dict, remove_duplicates
         with_active = AndConjunction(
             InCondition(cspace[child], matrix, list(_ACTIVE_ONLY_MATRIX)),
             EqualsCondition(cspace[child], cspace["active"], True),
+            InCondition(cspace[child], cspace["weights"], list(_SCALED_NEGATIVE_WEIGHTS)),
         )
         cspace.add(OrConjunction(read_always, with_active))
 
@@ -348,8 +362,9 @@ def get_configspace(
     - `cs` is inactive when `ssa` is `SR` or `SA` and `matrix_adaptation` is `NONE`, `CMSA`
       or `NATURAL_GRADIENT`; `damps` for `TPA`, `XNES`, `MXNES`, `LPXNES` and `SA`;
     - `cc` is inactive for `matrix_adaptation` `NONE`, `MATRIX` and `CMSA`;
-    - `cmu` and `c1` are inactive for `NONE` and `CMSA`, and for `NATURAL_GRADIENT` without
-      `active` (with `active` they scale its negative weights);
+    - `cmu` and `c1` are inactive for `NONE` and `CMSA`, and for `NATURAL_GRADIENT` unless
+      `active` with `weights` `EQUAL` or `EXPONENTIAL` (they scale its negative weights; `Settings`
+      turns `DEFAULT` into `UTILITY` there, whose utilities they do not scale);
     - `mu0`, `elitist`, `sequential_selection`, `weights` and `ssa` need `lambda0` above 1
       (a (1+1)-ES has mu = 1, is elitist, with equal weights, and runs `SR` whatever `ssa` is);
       `damps` is active for `lambda0` = 1, which runs `SR`.
@@ -365,7 +380,10 @@ def get_configspace(
     `mirrored=PAIRWISE` makes an odd `lambda0` above 1 even, so `lambda0` = k and k + 1 (k odd,
     k > 1) are one configuration; and with mu = lambda
     `active` and `sequential_selection` have nothing to act on (there are no negative weights, no
-    unselected offspring). The space does not forbid them.
+    unselected offspring). The space does not forbid them. Likewise, with `mirrored=PAIRWISE` and
+    mu = lambda / 2 every negative weight falls on a loser of a pair, which gets none, so `active`
+    (and, with `NATURAL_GRADIENT`, `c1` and `cmu`) has no effect; this depends on `mu0`, and the
+    space keeps them active.
 
     The numeric parameters not in this list (`ipop_factor`, the threshold of threshold
     convergence, ...) are not hyperparameters.

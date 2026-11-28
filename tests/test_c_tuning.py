@@ -2,6 +2,8 @@ import itertools
 import random
 import unittest
 from copy import deepcopy
+
+import numpy as np
 from modcma import c_maes
 
 from ConfigSpace import ConfigurationSpace
@@ -164,12 +166,66 @@ class TestTuning(unittest.TestCase):
                 or ma not in ("NONE", "CMSA", "NATURAL_GRADIENT"),
             )
             c1_active = ma in ("COVARIANCE", "COVARIANCE_NO_EIGV", "SEPARABLE", "MATRIX", "CHOLESKY")
-            c1_active |= ma == "NATURAL_GRADIENT" and bool(config.get("active"))
+            # NATURAL_GRADIENT: through the negative weights, which UTILITY does not scale; the
+            # DEFAULT weights are UTILITY there (#203)
+            c1_active |= (ma == "NATURAL_GRADIENT" and bool(config.get("active"))
+                          and config.get("weights") in ("EQUAL", "EXPONENTIAL"))
             self.assertEqual("c1" in names, bool(c1_active))
             self.assertEqual("cmu" in names, "c1" in names)
             self.assertNotEqual(config["sample_transformation"], "NONE")
             if ma == "COVARIANCE":
                 self.assertEqual(ssa, "CSA")
+
+    def test_c1_and_cmu_are_active_where_the_optimizer_reads_them(self):
+        # #203: c1 and cmu were active for NATURAL_GRADIENT with active and the DEFAULT weights,
+        # which Settings turns into UTILITY, whose utilities they do not scale. Over sampled
+        # configurations: c1 (cmu) is read when two values of it give two states of the matrix
+        # adaptation (C, A, the paths) or two step sizes in the first generations (40 of a
+        # (1+1)-ES, which adapts only after a success). The partner is fixed and small, so that
+        # 1 + c1 / cmu is the bound of the negative weights (Weights::init_weights). Left out:
+        # NATURAL_GRADIENT with mirrored PAIRWISE, whose negative weights all fall on the losers
+        # of the pairs with the default mu, and are set to 0 there (the space keeps c1 and cmu
+        # active, as it depends on mu0)
+        dim = 5
+
+        def states(modules, lambda0, rates):
+            settings = c_maes.settings_from_dict(dim, seed=3, lambda0=lambda0, **modules, **rates)
+            es = c_maes.ModularCMAES(settings)
+            out = []
+            for _ in range(40 if lambda0 == 1 else 3):
+                es.step(lambda x: float(sum((i + 1) * xi * xi for i, xi in enumerate(x))))
+                out.append(es.p.adaptation.__getstate__() + str(es.p.mutation.sigma).encode())
+            return out
+
+        cspace = c_maes.get_configspace(dim)
+        cspace.seed(1)
+        options = c_maes.get_all_module_options()
+        configs = [dict(config) for config in cspace.sample_configuration(100)]
+        # and every matrix adaptation, with and without active, for every weights
+        default = dict(cspace.get_default_configuration())
+        for ma, active, weights in itertools.product(
+                options["matrix_adaptation"], (False, True), options["weights"]):
+            config = {**default, "matrix_adaptation": ma, "active": active, "weights": weights}
+            config = {k: v for k, v in config.items()
+                      if k in options or self._has_hyperparameter(cspace, k, config)}
+            configs.append(config)
+        checked = {}
+        for config in configs:
+            modules = {k: str(v) if not isinstance(v, (bool, np.bool_)) else bool(v)
+                       for k, v in config.items() if k in options}
+            ma = modules["matrix_adaptation"]
+            if ma == "NATURAL_GRADIENT" and modules["mirrored"] == "PAIRWISE":
+                continue
+            lambda0 = min(config["lambda0"], 40)
+            for name, values, partner in (("c1", (0.001, 0.002), {"cmu": 0.02}),
+                                          ("cmu", (0.02, 0.04), {"c1": 0.001})):
+                with self.subTest(name=name, **modules, lambda0=lambda0):
+                    read = (states(modules, lambda0, {name: values[0], **partner})
+                            != states(modules, lambda0, {name: values[1], **partner}))
+                    self.assertEqual(name in config, read)
+            checked[ma] = checked.get(ma, 0) + 1
+        self.assertGreaterEqual(checked["NATURAL_GRADIENT"], 10)
+        self.assertEqual(len(checked), len(options["matrix_adaptation"]))
 
     def test_sampled_configurations_run(self):
         dim = 3
@@ -263,6 +319,7 @@ class TestTuning(unittest.TestCase):
                             "ssa": ssa,
                             "matrix_adaptation": ma,
                             "active": plain.modules.active,
+                            "weights": plain.modules.weights.name,
                         }
                         base = self._run(plain)
                         for name, value in probes.items():
