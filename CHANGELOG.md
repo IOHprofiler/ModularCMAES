@@ -535,6 +535,8 @@ change results, compared on BBOB before and after (`tests/statistical.py`):
 * `CMakeLists.txt` asked for CMake 3.12, but the Python extension needs 3.18 (FindPython's
   `Development.Module`), the version that the installation page gives; it now asks for 3.18
   (#193).
+* `es.MuCommaLambdaES.X` and `S` are zero before the first step; they were uninitialized memory
+  (#192). Results are unchanged.
 * Infinite bounds and integer variables in the box (#79). Results with finite bounds, and integer
   bounds on the integer variables, are unchanged.
   * A box with an infinite bound turned the bound correction off in every coordinate, also at the
