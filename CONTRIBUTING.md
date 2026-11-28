@@ -40,29 +40,32 @@ cmake --build build --parallel
 | `bench/`, `scripts/performance/` | benchmarks ([the benchmarks](https://modularcmaes.readthedocs.io/en/latest/performance/)) |
 | `scripts/` | experiment scripts of the papers ([reproducing the paper](https://modularcmaes.readthedocs.io/en/latest/reproducibility/)) |
 
+How the code works, how to change it and what to do when a check fails is in the
+[pages for maintainers](https://modularcmaes.readthedocs.io/en/latest/maintainers/), starting with
+an overview of the layers, the objects and one generation.
+
 ## What a change needs
 
 * **Tests.** `python -m unittest discover -s tests -t .` and `ctest` pass.
-* **Results.** `tests/golden.py` keeps the trajectories of 271 configurations per compiler
+* **Results.** `tests/golden.py` keeps the trajectories of 271 configurations per toolchain
   (`tests/data/golden/`). A change that is not meant to change results must leave them bit-exact
   (`python -m tests.golden check --drivers all`). A change that does change results (a bug fix, a
   new default) needs a reason in the pull request and a statistical comparison on BBOB
-  (`python tests/statistical.py`, which needs `pip install ioh`); the fixtures are then regenerated
-  (`python -m tests.golden write`), and CI produces the fixtures of the other toolchains as
-  artifacts.
+  (`tests/statistical.py`, which needs `pip install ioh`); the three fixtures are then regenerated.
+  How to run both, and how to regenerate each fixture:
+  [the test tiers](https://modularcmaes.readthedocs.io/en/latest/maintainers/testing/).
 * **The saved state.** A run that is pickled and loaded continues bit for bit (#91). A new member of
-  a class that changes during a run gets a line in the class's `io()` in `src/serialization.cpp`,
-  which both writes and reads it (or is named there as not saved, with the reason). A class without
-  an `io()` of its own (CSA, MXNES, ..., most restart criteria) is saved by its base class's
-  `io()`: its first member of its own needs a new `io()`, which calls the base's first. A new class
-  of a module gets a type tag there and `def_pickle` in the bindings.
-  `python -m tests.golden check --drivers resume` checks that runs resumed at every generation,
-  between every `ask()` and `tell()` and between the 1.x steps match the fixture. A change of what
-  is written increases `serialization::format_version`; `tests/test_c_state_format.py` checks that
-  the states of format 1 still load.
+  a class that changes during a run gets a line in the class's `io()` in `src/serialization.cpp`
+  (or is named there as not saved, with the reason); a class that is saved by its base class's
+  `io()` first needs an `io()` of its own. A new class of a module gets a type tag there and
+  `def_pickle` in the bindings. A change of what is written increases
+  `serialization::format_version`. Check with `python -m tests.golden check --drivers resume` and
+  `tests/test_c_state_format.py`. The details:
+  [saving and resuming runs](https://modularcmaes.readthedocs.io/en/latest/maintainers/serialization/).
 * **Docstrings.** Every name bound in `bindings/*.cpp` has a docstring (numpy style). After a
   change of the bindings, regenerate the stubs with `python tools/gen_stubs.py` and commit them;
-  `tests/test_c_stubs.py` checks that nothing is undocumented.
+  `tests/test_c_stubs.py` checks that nothing is undocumented
+  ([the bindings](https://modularcmaes.readthedocs.io/en/latest/maintainers/bindings/)).
 * **Documentation.** Every Python block in `docs/` and `README.md` is run by `tests/test_c_docs.py`
   (skip one with `<!-- no-test -->` on the line before it); the examples in `examples/` too. Build
   the site with `pip install -r docs/requirements.txt && zensical serve`. The option tables of
@@ -92,31 +95,15 @@ cmake --build build --parallel
 
 ## A module that evaluates the objective
 
-No module calls the objective, and no module queues points itself. `ModularCMAES`
-(`include/c_maes.hpp`, `src/c_maes.cpp`) holds the whole flow: `advance()` runs the steps of a
-generation in order (`BEGIN`, `RESTART`, `SAMPLE`, `POPULATION`, `SELECT`, `UPDATE`) and is the
-only place that queues points; `answer()` counts every evaluation and passes each request's values
-to `dispatch()`, a `switch` over the request's source that calls the module. Adding a module that
-evaluates takes three changes, two of them in `ModularCMAES`:
-
-* **A source:** a value of `Source`, and its `case` in `dispatch()`, which passes the values (`f`,
-  the points `X`, and whether `tell(f, X)` gave them) to the module through `p`.
-* **A call at its step** in `advance()`, which asks the module for its points and queues them
-  (`queue(X, source)`). A module whose next point depends on the previous value answers
-  "do I need another point, and which?" (as repelling's `has_query()` and `query_point()`); its
-  step then runs again until the module is done, as `RESTART` does for the hill-valley tests and
-  `POPULATION` for the batches of sequential selection. A module that needs the objective at a new
-  moment of the generation adds a step.
-* **The budget:** a fixed number of points per generation, the same in every generation of a
-  configuration, goes into `Parameters::reserved_points()`, which the budget checks reserve. It is
-  an upper bound: TPA reserves its two points also in a generation that does not evaluate them
-  (`Strategy::n_extra_points_due`; after a generation whose elitist selection kept every parent). A
-  module with a variable number of points stops asking when the next one would not leave room for
-  the rest of the generation: the hill-valley tests of repelling check `Parameters::restart_fits()`
-  before each point.
-
-**Random numbers** are drawn when the module computes its points, never later. Ask–tell then stays
-identical to `run()`.
+No module calls the objective, and no module queues points itself. `ModularCMAES::advance()`
+(`src/c_maes.cpp`) runs the steps of a generation and is the only place that queues points;
+`answer()` counts every evaluation and passes the values to the module, by the source of each
+request (`dispatch()`). A module that evaluates needs a source, a call at its step in `advance()`,
+and its points in the budget checks (`Parameters::reserved_points()`, or `restart_fits()` before
+each point). Every random draw happens inside `advance()`, in one code path for every way of
+running the optimizer: that keeps ask–tell identical to `run()`. The steps, the sources, the budget
+and how to add such a module are on the page
+[the generation and ask–tell](https://modularcmaes.readthedocs.io/en/latest/maintainers/generation/).
 
 ## Planned work
 
@@ -129,5 +116,7 @@ Planned work is tracked in the [issues](https://github.com/IOHprofiler/ModularCM
 | [`framework`](https://github.com/IOHprofiler/ModularCMAES/labels/framework) | Framework features | |
 | [`decision`](https://github.com/IOHprofiler/ModularCMAES/labels/decision) | Design questions for the maintainer | |
 
-The record of the 2.0 overhaul (work packages WP0–WP8, the reviews, the decisions) is
-[`dev/overhaul-2.0.md`](https://github.com/IOHprofiler/ModularCMAES/blob/master/dev/overhaul-2.0.md).
+The record of the 2.0 overhaul (the work packages, the reviews, the decisions) is
+[`dev/overhaul-2.0.md`](https://github.com/IOHprofiler/ModularCMAES/blob/master/dev/overhaul-2.0.md);
+[where the history is](https://modularcmaes.readthedocs.io/en/latest/maintainers/history/) explains
+its codes and how to get from a comment in the code to the discussion behind it.

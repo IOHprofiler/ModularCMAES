@@ -6,7 +6,8 @@ modcma is a modular CMA-ES:
 * the Python package is `modcma/`, the C++ API under `modcma.c_maes`, also `import modcma`.
 
 The rules for every change are in `CONTRIBUTING.md`; read it first. This file adds how the work is
-organized and the habits that keep results reproducible.
+organized and the habits that keep results reproducible. How the code works, how to change it and
+what to do when a check fails is in `docs/maintainers/` (start with `docs/maintainers/index.md`).
 
 ## Scope
 
@@ -40,7 +41,8 @@ organized and the habits that keep results reproducible.
   four fields set; do not just mention it in a PR. The project id is `PVT_kwDOAp7Dkc4BtJmG`;
   `gh project field-list 10 --owner IOHprofiler` lists the field and option ids.
 * `dev/overhaul-2.0.md` is the frozen record of the 2.0 overhaul. Code comments cite its sections
-  (T0.1, WP3, F2, ...). Do not add new tasks there.
+  (T0.1, WP3, F2, ...). Do not add new tasks there. What the codes mean, and how to get from a
+  comment to its issue and PR: `docs/maintainers/history.md`.
 
 ## How a change is made
 
@@ -86,20 +88,16 @@ organized and the habits that keep results reproducible.
   * a statistical comparison on BBOB between master and the branch: `tests/statistical.py`, run in
     two environments (master installed non-editable in a separate venv; run the script with
     `python -I` so the checkout does not shadow the installed package);
-  * then the regeneration of all three fixtures, below. Never regenerate a fixture just to make a
-    test pass.
+  * then the regeneration of all three fixtures (darwin, linux gcc 13, linux gcc 15). Never
+    regenerate a fixture just to make a test pass.
+  * The commands, and how each fixture is regenerated: `docs/maintainers/testing.md`, "A change
+    that changes results".
 * **Adding an option to a `Modules` enum** changes the pairwise enumeration, and so the fixtures.
   Append new enum values last, so the existing values keep their numbers.
-* **The three fixtures:**
-  * **darwin**: `python -m tests.golden write` on macOS.
-  * **linux gcc 13**: in `docker run --platform linux/amd64 ubuntu:24.04`. Install the package
-    from a tarball of `git ls-files`. Copy `tests/` to a separate directory and run
-    `python -m tests.golden write --fixture ...` there. Set `generated_from_commit` by hand: the
-    container has no git.
-  * **linux gcc 15**: the CI artifact `golden-fixture-ubuntu-latest` of the PR's Unittest
-    workflow.
 * **Ask-tell gives the same results as `run()`**, bit for bit, for every module (the golden check
-  runs every driver).
+  runs every driver). Why, and what breaks it: `docs/maintainers/generation.md`.
+* **A run that is pickled and loaded continues bit for bit** (`--drivers resume`). How a state is
+  written and read, and how to find a member that is not saved: `docs/maintainers/serialization.md`.
 
 ## Building and testing
 
@@ -112,14 +110,16 @@ organized and the habits that keep results reproducible.
   * After changing the bindings, run `python tools/gen_stubs.py`, then `python tools/gen_docs.py`
     (the option tables of the guide), and commit the stubs.
   * `tests/test_c_stubs.py` fails on an undocumented name.
+  * The patterns of the bindings and the generated files: `docs/maintainers/bindings.md`.
 * **Docs:** `zensical build --strict` with `docs/requirements.txt`. Every Python block in the docs
   is executed by `tests/test_c_docs.py`.
 * **Performance:** a change in the hot path reports `modcma_bench` before and after (min of at
   least 5 repetitions).
 * **CI:**
-  * Linux and Windows run on every PR. macOS runs only on `master` and releases, so check macOS
-    locally.
+  * Linux and Windows run on every PR; macOS runs on a PR with Python 3.12 only, the other versions
+    on `master`. Check macOS locally.
   * GitHub's GraphQL API sometimes returns 503; use `gh api` (REST) and retry.
+  * The workflows, their jobs and the release: `docs/maintainers/ci-release.md`.
 
 ## Code conventions
 
