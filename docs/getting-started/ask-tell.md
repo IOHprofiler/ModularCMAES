@@ -100,6 +100,10 @@ flowchart TD
 
 `es.has_pending` tells whether points wait for their values.
 
+A point that cannot be evaluated (outside the domain of the objective, a failed simulation) can
+get `inf` or `nan` as its value: every selection and step-size rule ranks it after every number
+(#208), and it never becomes the best solution.
+
 ### Repaired or injected points
 
 To evaluate other points than the asked ones (after repairing an infeasible point, or to inject a

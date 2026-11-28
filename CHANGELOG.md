@@ -706,3 +706,13 @@ change results, compared on BBOB before and after (`tests/statistical.py`):
   active `c1` and `cmu` with what changes the adaptation, over sampled configurations. The
   evidence comments of the conditions cite functions instead of line numbers that had gone stale
   (#215, item 7).
+* NaN objective values (#208). `Population.n_finite` counted every value but +inf, NaN too, so PSR
+  ranked values that included NaN with `<` in `std::stable_sort`, which is undefined behaviour:
+  with `ssa=PSR` and an objective that is NaN on a region (the sphere, d = 4, NaN where x₂ > 2,
+  from x0 = 3, seed 2), σ grew to 1e154 and the best f was 17.9 after 4000 evaluations; now the run
+  reaches 1e-8 after 753. `n_finite` now counts f < +inf. The sorts of objective
+  values (`utils::sort_index_inplace`, the median of the `Stagnation` criterion) put NaN last,
+  and MSR, TPA and TPA_INPLACE compare with the same rule (`utils::better`): a NaN test point of
+  TPA_INPLACE counted as the best point, a NaN reference of MSR as better than every offspring,
+  and a NaN point of TPA as a tie. Results change only when the objective returns NaN; the golden
+  trajectories are bit-identical.

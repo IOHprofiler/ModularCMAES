@@ -98,7 +98,8 @@ void Population::keep_only(const std::vector<size_t> &idx)
 
 size_t Population::n_finite() const
 {
-    return (f.head(static_cast<Eigen::Index>(n)).array() != std::numeric_limits<Float>::infinity())
+    // f < +inf: neither +inf (not evaluated) nor NaN, which != +inf counted (#208)
+    return (f.head(static_cast<Eigen::Index>(n)).array() < std::numeric_limits<Float>::infinity())
         .cast<size_t>()
         .sum();
 }

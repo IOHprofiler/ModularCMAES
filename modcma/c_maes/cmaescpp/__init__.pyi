@@ -213,9 +213,9 @@ class Population:
     @property
     def n_finite(self) -> int:
         """
-        The number of active individuals whose f is not +inf.
+        The number of active individuals whose f is below +inf: neither +inf nor NaN.
 
-        Unevaluated individuals have f = +inf. (Before 2.0, so had the worse individual of each pair under pairwise selection; it keeps its value now, see n_ranked.)
+        Unevaluated individuals have f = +inf. (Before 2.0, so had the worse individual of each pair under pairwise selection; it keeps its value now, see n_ranked. NaN values were counted, #208.)
         """
 
     @property

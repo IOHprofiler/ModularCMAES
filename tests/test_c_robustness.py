@@ -536,6 +536,50 @@ class TestSmallFixes(unittest.TestCase):
         es.run(sphere)
         self.assertLess(es.p.stats.global_best.y, 1e-8)
 
+    def test_rank_based_rules_with_nan_values(self):
+        # #208: an objective that is NaN on a region (here x[1] > 2: the optimum, at 0, is
+        # outside it). Every rank-based rule treats NaN as worse than every number, as the sorts
+        # do: PSR sorted values with NaN with <, undefined behaviour; MSR, TPA and TPA_INPLACE
+        # compared with < (a NaN test point of TPA_INPLACE counted as the best)
+        def objective(x):
+            return float("nan") if x[1] > 2.0 else sphere(x)
+
+        for ssa in ("PSR", "MSR", "TPA", "TPA_INPLACE", "CSA", "XNES", "SR"):
+            for extra in (dict(), dict(elitist=True), dict(mirrored="PAIRWISE")):
+                with self.subTest(ssa=ssa, **extra):
+                    es = ModularCMAES(c_maes.settings_from_dict(
+                        4, ssa=ssa, x0=np.full(4, 3.0), sigma0=1.0, seed=2, budget=4000,
+                        target=1e-8, **extra))
+                    es.run(objective)
+                    self.assertTrue(np.isfinite(es.p.mutation.sigma))
+                    self.assertLess(es.p.stats.global_best.y, 1e-8)
+
+    def test_tpa_inplace_and_msr_rank_nan_last(self):
+        # The test points of TPA_INPLACE are individuals 0 and 1 (+ and - the direction): a NaN
+        # value of the second is the worst, so every other point is better (rank difference 1);
+        # with <, none was (0)
+        es = ModularCMAES(c_maes.settings_from_dict(4, ssa="TPA_INPLACE", seed=1, lambda0=8))
+        for _ in range(2):
+            X = es.ask()
+            es.tell([sphere(x) for x in X])
+        X = es.ask()
+        f = np.array([sphere(x) for x in X])
+        f[1] = np.nan
+        es.tell(f)
+        self.assertEqual(es.p.mutation.rank_difference, (7 - sum(f[2:] < f[0]) - 0) / 7)
+        # MSR: the reference is the value of rank 0.3 lambda (2 of 8) of the previous
+        # generation; NaN when 6 of its 8 values are: every offspring is better (sigma grows);
+        # with <, none was (sigma shrank)
+        es = ModularCMAES(c_maes.settings_from_dict(4, ssa="MSR", seed=1, lambda0=8))
+        X = es.ask()
+        es.tell([sphere(x) for x in X])
+        X = es.ask()
+        es.tell([sphere(X[0]), sphere(X[1])] + [float("nan")] * 6)
+        s = es.p.mutation.s
+        X = es.ask()
+        es.tell([sphere(x) for x in X])
+        self.assertGreater(es.p.mutation.s, s)
+
     def test_mu_comma_lambda_es_budget(self):
         es = c_maes.es.MuCommaLambdaES(4, np.zeros(4), budget=25)
         es(sphere)

@@ -136,10 +136,11 @@ void define_population(nb::module_ &main)
              "    The columns to keep; an index of capacity or more raises IndexError.")
         .def_prop_ro("n_finite",
                      &Population::n_finite,
-                     "The number of active individuals whose f is not +inf.\n\n"
+                     "The number of active individuals whose f is below +inf: neither +inf "
+                     "nor NaN.\n\n"
                      "Unevaluated individuals have f = +inf. (Before 2.0, so had the worse "
                      "individual of each pair under pairwise selection; it keeps its value now, "
-                     "see n_ranked.)")
+                     "see n_ranked. NaN values were counted, #208.)")
         .def_prop_rw(
             "n_ranked",
             [](const Population &p) { return p.ranked(); },

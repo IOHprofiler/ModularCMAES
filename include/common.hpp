@@ -183,8 +183,18 @@ struct MetricCopy
 namespace utils
 {
 /**
+ * Whether the objective value a is better than b: a < b, with NaN worse than every number (+inf
+ * included), as the sorts put NaN last. A strict weak ordering, unlike < with NaN, whose sorts are
+ * undefined behaviour (#208). The same as a < b when neither is NaN.
+ */
+inline bool better(const Float a, const Float b)
+{
+    return std::isnan(b) ? !std::isnan(a) : a < b;
+}
+
+/**
  * @brief Sort an array of indexes idx inplace based
- * based on comparing values in v using std::stable_sort
+ * based on comparing values in v using std::stable_sort, NaN last (better(), #208)
  *
  * @param v Vector
  * @param idx std::vector<size_t>

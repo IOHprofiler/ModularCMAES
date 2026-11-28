@@ -22,7 +22,9 @@ namespace utils
 {
 void sort_index_inplace(const Vector &v, std::vector<size_t> &idx)
 {
-    std::stable_sort(idx.begin(), idx.end(), [&v](size_t i1, size_t i2) { return v[i1] < v[i2]; });
+    // NaN last: < with NaN is not a strict weak ordering, and the sort undefined (#208)
+    std::stable_sort(
+        idx.begin(), idx.end(), [&v](size_t i1, size_t i2) { return better(v[i1], v[i2]); });
 }
 
 void sort_order(Eigen::Ref<const Vector> v, std::vector<size_t> &idx)

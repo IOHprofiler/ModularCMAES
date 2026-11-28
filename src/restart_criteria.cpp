@@ -30,13 +30,14 @@ Float median(Eigen::Ref<const Vector> x)
     const size_t n = values.size();
     const size_t mid = n / 2;
 
-    std::nth_element(values.begin(), values.begin() + mid, values.end());
+    // NaN last (utils::better): with <, NaN breaks the ordering that nth_element needs (#208)
+    std::nth_element(values.begin(), values.begin() + mid, values.end(), utils::better);
 
     if (n % 2 == 1)
         return values[mid];
 
     const Float upper = values[mid];
-    std::nth_element(values.begin(), values.begin() + mid - 1, values.end());
+    std::nth_element(values.begin(), values.begin() + mid - 1, values.end(), utils::better);
     const Float lower = values[mid - 1];
 
     return 0.5 * (lower + upper);
