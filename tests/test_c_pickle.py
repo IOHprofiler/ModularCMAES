@@ -158,16 +158,24 @@ class TestPickle(unittest.TestCase):
                 self.assertEqual(copied.__getstate__(), es.__getstate__())
 
     def test_every_module_option(self):
-        # The pairwise covering set of the module options: after a restart and in the middle of a
-        # generation, every module object on its own and the optimizer give back their state.
-        # With restart_strategy STOP the optimizer stops at the restart, and is saved stopped
-        # (ask() would raise, #204)
+        # The pairwise covering set of the module options: in the middle of a generation before
+        # the restart, and after the restart (in the middle of a generation again), every module
+        # object on its own and the optimizer give back their state. With restart_strategy STOP
+        # the optimizer stops at the restart instead, and is saved stopped as well (ask() would
+        # raise, #204)
         for modules in CONFIGS:
             with self.subTest(**modules):
                 es = make(d=3, budget=600, **modules)
                 es.p.criteria.items.append(CountGenerations(15))
-                for _ in range(20):
-                    if not generation(es):
+                running = True
+                for _ in range(10):
+                    if not (running := generation(es)):
+                        break
+                if running:
+                    es.ask()
+                    self.assertEqual(resumed(es).__getstate__(), es.__getstate__())
+                for _ in range(10):
+                    if not (running and (running := generation(es))):
                         break
                 if not es.break_conditions():
                     es.ask()

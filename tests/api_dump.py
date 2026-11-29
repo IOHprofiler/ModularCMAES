@@ -74,9 +74,10 @@ ACCEPTED = {
         "deprecated: still available through the module's __getattr__ (now selection.NoElitism)",
     # Internals: the sequential selection takes mu per call, the current mu (after a restart
     # that changes lambda too); the keyword seq_cuttoff_factor= still works, with a
-    # DeprecationWarning. A positional second argument is now seq_cutoff_factor
+    # DeprecationWarning. seq_cutoff_factor is keyword-only, so 1.2.0's positional mu raises
+    # TypeError instead of being read as the factor
     "overload not accepted: cmaescpp.mutation.SequentialSelection.__init__(mirror, mu, seq_cuttoff_factor=1.0)":
-        "internal: mu moved to break_conditions; now SequentialSelection(mirror, "
+        "internal: mu moved to break_conditions; now SequentialSelection(mirror, *, "
         "seq_cutoff_factor=1.0)",
     "overload not accepted: cmaescpp.mutation.NoSequentialSelection.__init__(mirror, mu, seq_cuttoff_factor=1.0)":
         "internal: as SequentialSelection",

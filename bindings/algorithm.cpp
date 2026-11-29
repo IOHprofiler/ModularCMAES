@@ -1892,11 +1892,14 @@ void define_mutation(nb::module_ &main)
         "factor is at least 2 and the cut falls after a complete pair. The updates use the "
         "evaluated individuals. Saves evaluations on functions where improvements are easy to "
         "find. Brockhoff et al. (2010).\n\n"
-        "Create it as SequentialSelection(mirror, seq_cutoff_factor=1.0), with mirror the "
+        "Create it as SequentialSelection(mirror, *, seq_cutoff_factor=1.0), with mirror the "
         "`Modules.mirrored` option; the optimizer creates it with the defaults. "
-        "`NoSequentialSelection` (the module off) takes the same arguments.")
+        "`NoSequentialSelection` (the module off) takes the same arguments. The factor is "
+        "keyword-only: 1.2.0's SequentialSelection(mirror, mu, ...) took mu second, which "
+        "would otherwise be read as the factor (TypeError instead).")
         .def(nb::init<parameters::Mirror, Float>(),
              nb::arg("mirror"),
+             nb::kw_only(),
              nb::arg("seq_cutoff_factor") = 1.0,
              "Create the sequential selection.\n\n"
              "Parameters\n"
@@ -1950,10 +1953,11 @@ void define_mutation(nb::module_ &main)
         "NoSequentialSelection",
         "No sequential selection (the default): every individual of a population is "
         "evaluated.\n\n"
-        "Create it as NoSequentialSelection(mirror, seq_cutoff_factor=1.0); neither argument "
-        "is used.")
+        "Create it as NoSequentialSelection(mirror, *, seq_cutoff_factor=1.0); neither "
+        "argument is used.")
         .def(nb::init<parameters::Mirror, Float>(),
              nb::arg("mirror"),
+             nb::kw_only(),
              nb::arg("seq_cutoff_factor") = 1.0,
              "Create the no-op sequential selection.\n\n"
              "Parameters\n"

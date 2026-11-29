@@ -28,7 +28,7 @@ derived fields of `Settings`, the values that `Settings` now rejects, and the `x
 | `selection.Elitsm`, `selection.NoElitsm`, `Strategy.elitsm` | `selection.Elitism`, `selection.NoElitism`, `Strategy.elitism` (the old names still work, with a `DeprecationWarning`) |
 | `repelling.euclidian`, `repelling.mahanolobis` | `repelling.euclidean`, `repelling.mahalanobis` (likewise) |
 | `Adaptation.adapt_evolution_paths_innner` | `Adaptation.adapt_evolution_paths_inner` (likewise) |
-| `SequentialSelection(mirror, seq_cuttoff_factor=...)` | `seq_cutoff_factor=` (likewise) |
+| `SequentialSelection(mirror, mu, seq_cuttoff_factor=...)` (internal) | `SequentialSelection(mirror, seq_cutoff_factor=...)`: `mu` is an argument of `break_conditions`, and the factor is keyword-only, so the old positional `mu` raises `TypeError`; `seq_cuttoff_factor=` still works, with a `DeprecationWarning` |
 | `Modules.repelling_restart = True` / `False`, also in `settings_from_dict` and `fmin` | `Modules.repelling_type = RepellingType.COVERAGE` / `NONE` (the old name still works, with a `DeprecationWarning`) |
 | `AdaptiveRepelling.target_rejection_rate`, `local_target_rejection_rate` | deprecated: they never had an effect |
 | `Settings(mu0=m, lambda0=l)` with m > l: µ = l // 2 | `ValueError` naming both (a (1+1)-ES, `lambda0=1`, still uses µ = 1) |

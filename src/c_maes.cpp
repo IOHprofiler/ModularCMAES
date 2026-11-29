@@ -214,6 +214,10 @@ bool ModularCMAES::tell(Eigen::Ref<const Vector> f, const Eigen::Ref<const Matri
 void ModularCMAES::answer(Eigen::Ref<const Vector> f, const Eigen::Ref<const Matrix> *X)
 {
     const auto n = n_pending;
+    if (n == 0 && break_conditions())
+        // ask() would raise: name the stop and the limit, as ask() does (#204)
+        throw std::runtime_error("tell() without pending points: " +
+                                 stopped_message(stop_flags()));
     if (n == 0)
         throw std::logic_error("tell() without pending points: call ask() first");
     if (f.size() != n)

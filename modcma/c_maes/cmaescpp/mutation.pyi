@@ -108,11 +108,11 @@ class SequentialSelection:
 
     The population is cut after individual i (0-based) when its objective value is better than the best of the previous generation (in the first generation of a run, never) and i >= floor(mu * seq_cutoff_factor); with pairwise selection the factor is at least 2 and the cut falls after a complete pair. The updates use the evaluated individuals. Saves evaluations on functions where improvements are easy to find. Brockhoff et al. (2010).
 
-    Create it as SequentialSelection(mirror, seq_cutoff_factor=1.0), with mirror the `Modules.mirrored` option; the optimizer creates it with the defaults. `NoSequentialSelection` (the module off) takes the same arguments.
+    Create it as SequentialSelection(mirror, *, seq_cutoff_factor=1.0), with mirror the `Modules.mirrored` option; the optimizer creates it with the defaults. `NoSequentialSelection` (the module off) takes the same arguments. The factor is keyword-only: 1.2.0's SequentialSelection(mirror, mu, ...) took mu second, which would otherwise be read as the factor (TypeError instead).
     """
 
     @overload
-    def __init__(self, mirror: modcma.c_maes.cmaescpp.options.Mirror, seq_cutoff_factor: float = 1.0) -> None:
+    def __init__(self, mirror: modcma.c_maes.cmaescpp.options.Mirror, *, seq_cutoff_factor: float = 1.0) -> None:
         """
         Create the sequential selection.
 
@@ -165,11 +165,11 @@ class NoSequentialSelection(SequentialSelection):
     """
     No sequential selection (the default): every individual of a population is evaluated.
 
-    Create it as NoSequentialSelection(mirror, seq_cutoff_factor=1.0); neither argument is used.
+    Create it as NoSequentialSelection(mirror, *, seq_cutoff_factor=1.0); neither argument is used.
     """
 
     @overload
-    def __init__(self, mirror: modcma.c_maes.cmaescpp.options.Mirror, seq_cutoff_factor: float = 1.0) -> None:
+    def __init__(self, mirror: modcma.c_maes.cmaescpp.options.Mirror, *, seq_cutoff_factor: float = 1.0) -> None:
         """
         Create the no-op sequential selection.
 

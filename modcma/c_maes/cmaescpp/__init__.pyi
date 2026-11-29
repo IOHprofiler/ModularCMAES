@@ -412,7 +412,7 @@ class Parameters:
         """
         The current number of parents: settings.mu0 at first. A restart that changes lamb (IPOP, BIPOP, the cap of the first generation at the budget) sets it to the default of the new lambda, lamb // 2 (lamb // 4 with ssa SA or matrix_adaptation CMSA), or, when settings.mu0 was given, to mu0 / lambda0 of lamb, rounded half up, at least 1.
 
-        Setting it calls resize_population(mu, lamb), so the weights and the sampler follow: the run continues as one created with this mu0. A value below 1 or above lamb raises ValueError (#212); to change both, call resize_population. Set it between generations. A restart that changes lamb sets it again.
+        Setting it calls resize_population(mu, lamb), so the weights and the sampler follow: until the next restart the run continues as one created with this mu0. settings.mu0 is not changed, so a restart that changes lamb (IPOP, BIPOP, the cap of the first generation at the budget) sets mu to the default of the new lambda, not to this mu's ratio to lamb. A value below 1 or above lamb raises ValueError (#212); to change both, call resize_population. Set it between generations.
         """
 
     @mu.setter
@@ -423,7 +423,7 @@ class Parameters:
         """
         The current number of offspring per generation (lambda): settings.lambda0 at first, changed by IPOP and BIPOP restarts, and capped at a restart near the end of the budget (the first generation of the new run takes at most the rest).
 
-        Setting it calls resize_population(mu, lamb), as setting mu does. A value below 1 or below mu raises ValueError (#212). Set it between generations. The restart criteria keep the windows they computed from lamb at the start of the run until the next restart, and a restart strategy that changes the population sets it again.
+        Setting it calls resize_population(mu, lamb), as setting mu does. A value below 1 or below mu raises ValueError (#212). Set it between generations. It is not the same as creating the optimizer with this lambda0 when the run has restart criteria (restart_strategy other than NONE): they keep the windows they computed from the lamb the run started with until the next restart, and some criteria exist only when the optimizer was created with lambda0 > 1. A restart strategy that changes the population sets it again.
         """
 
     @lamb.setter
@@ -722,7 +722,7 @@ class ModularCMAES:
         Raises
         ------
         RuntimeError
-            No points are pending (call ask() first).
+            No points are pending (call ask() first; once the optimizer has stopped, the message names the stop and the limit to raise, as ask()'s).
         ValueError
             f or X does not match the points of ask().
         """
@@ -768,7 +768,7 @@ class ModularCMAES:
         """
         Whether the optimizer has stopped; meaningful between generations (after tell() returned True).
 
-        True when stop_conditions() hold and the final center of mass has been evaluated (the last ask() and tell(), or step()). While it holds, step() and mutate() evaluate nothing and ask() raises RuntimeError: the state stays as it was at the stop. False again when the stop conditions no longer hold, after p.settings.budget or p.settings.max_generations was raised or p.settings.target lowered: the run continues from that state. After a stop by a restart criterion with restart_strategy STOP, setting p.settings.modules.restart_strategy to RESTART continues with a restart.
+        True when stop_conditions() hold and the final center of mass has been evaluated (the last ask() and tell(), or step()). While it holds, step() and mutate() evaluate nothing and ask() raises RuntimeError: the state stays as it was at the stop. False again when the stop conditions no longer hold, after p.settings.budget or p.settings.max_generations was raised or p.settings.target lowered: the run continues from that state. After a stop by a restart criterion with restart_strategy STOP, setting p.settings.modules.restart_strategy to RESTART continues with a restart (which records the run in p.stats.centers a second time, see Stats.centers).
         """
 
     def stop_conditions(self) -> bool:

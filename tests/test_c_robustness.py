@@ -496,7 +496,10 @@ class TestSmallFixes(unittest.TestCase):
 
     def test_setting_mu_or_lamb_is_constructing_with_it(self):
         # #212: the setters go through resize_population, so the weights follow. Setting mu broke
-        # the run (4 positive weights for mu = 6: f = 4.8 after 3000 evaluations on the sphere)
+        # the run (4 positive weights for mu = 6: f = 4.8 after 3000 evaluations on the sphere).
+        # The same run with restart_strategy NONE (the default): with restart criteria, setting
+        # lamb keeps their windows of the lamb the run started with, and after an IPOP or BIPOP
+        # restart mu is the default of the new lambda (settings.mu0 is not changed)
         def trajectory(es):
             out = []
             for _ in range(30):
@@ -579,6 +582,25 @@ class TestSmallFixes(unittest.TestCase):
         X = es.ask()
         es.tell([sphere(x) for x in X])
         self.assertGreater(es.p.mutation.s, s)
+
+    def test_tpa_ranks_a_nan_point_last(self):
+        # #208: TPA's two points are the last two of ask(), m + step first. A NaN value of that
+        # point is worse than the other's: the step size shrinks (rank_tpa = -a_tpa); with < the
+        # two were a tie (0)
+        es = ModularCMAES(c_maes.settings_from_dict(4, ssa="TPA", seed=1, lambda0=8))
+        X = es.ask()
+        while len(X) != 10:  # the first generation of a run has no TPA points
+            es.tell([sphere(x) for x in X])
+            X = es.ask()
+        f = np.array([sphere(x) for x in X])
+        f[8] = np.nan
+        es.tell(f)
+        self.assertEqual(es.p.mutation.rank_tpa, -es.p.mutation.a_tpa)
+        X = es.ask()
+        f = np.array([sphere(x) for x in X])
+        f[9] = np.nan  # the point m - step: the other one is better
+        es.tell(f)
+        self.assertEqual(es.p.mutation.rank_tpa, es.p.mutation.a_tpa + es.p.mutation.b_tpa)
 
     def test_mu_comma_lambda_es_budget(self):
         es = c_maes.es.MuCommaLambdaES(4, np.zeros(4), budget=25)

@@ -282,12 +282,10 @@ class SplitMedian
 
   private:
     friend struct serialization::Access;
+    //! The order of utils::better (NaN last), as a comparator type of the multisets
     struct NanLast
     {
-        bool operator()(const Float a, const Float b) const
-        {
-            return std::isnan(b) ? !std::isnan(a) : a < b;
-        }
+        bool operator()(const Float a, const Float b) const { return utils::better(a, b); }
     };
 
     //! A multiset with its median: lower half lo, upper half hi, |lo| - |hi| in {0, 1}

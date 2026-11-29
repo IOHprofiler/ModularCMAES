@@ -48,8 +48,11 @@ class TestDeprecatedNames(unittest.TestCase):
         with warnings.catch_warnings():
             warnings.simplefilter("error", DeprecationWarning)
             mutation.SequentialSelection(options.Mirror.NONE, seq_cutoff_factor=2.0)
-            mutation.SequentialSelection(options.Mirror.NONE, 2.0)
             mutation.NoSequentialSelection(options.Mirror.NONE, seq_cutoff_factor=2.0)
+        # The factor is keyword-only: 1.2.0's second positional argument was mu (internal)
+        for cls in (mutation.SequentialSelection, mutation.NoSequentialSelection):
+            with self.assertRaises(TypeError):
+                cls(options.Mirror.NONE, 6)
         self.assert_warns_here(
             lambda: mutation.NoSequentialSelection(options.Mirror.NONE, seq_cuttoff_factor=2.0))
 

@@ -103,7 +103,9 @@ print(es.p.stats.evaluations)
 ```
 
 After a stop by a restart criterion with `restart_strategy=STOP`, setting
-`es.p.settings.modules.restart_strategy` to `RESTART` continues the optimizer with a restart.
+`es.p.settings.modules.restart_strategy` to `RESTART` continues the optimizer with a restart (the
+run that stopped is then recorded twice in `es.p.stats.centers`, see
+[restarts](../guide/restarts.md#restart-strategies)).
 
 The result is in `es.p.stats`: `global_best` (`.x`, `.y`), `evaluations`, `t` (generations), the
 best solution of the current run, `current_best`, and a record of every run in `centers`: its

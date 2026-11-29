@@ -317,7 +317,8 @@ class TestSobolSequence(unittest.TestCase):
 
     def test_samplers_in_threads(self):
         # The tables were function statics, shared by every sampler: optimizers created at once
-        # in threads (the free-threaded build) raced on them
+        # in threads raced on them. This bites only on the free-threaded build (CI's 3.14t job;
+        # 3 of 3 runs failed on master there): with the GIL the constructors do not overlap
         dims = [20 + k for k in range(8)]
         alone = {d: self.first_generation(d) for d in dims}
         results = {}

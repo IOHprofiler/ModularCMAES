@@ -1,10 +1,6 @@
 #include "common.hpp"
-#include <cstdlib>
-#include <iostream>
 #include <stdexcept>
 #include <string>
-
-using namespace std;
 
 int i8_bit_lo0(long long int n)
 

@@ -497,7 +497,8 @@ void define_parameters(nb::module_ &main)
             "list of Solution: the best solution of every finished run, appended when it "
             "ends, at a restart and when the optimizer stops (a copy of current_best, so with "
             "RESAMPLE possibly outside the box). Its center of mass, evaluated after it, can "
-            "be better: see centers.\n\n"
+            "be better: see centers. A run that stopped and is continued with a restart is "
+            "appended twice (see centers).\n\n"
             "Reading returns a copy of the list and its elements, which stays valid and does "
             "not follow the optimizer; assign a list to change it.")
         .def_prop_rw(
@@ -506,7 +507,11 @@ void define_parameters(nb::module_ &main)
             [](Stats &s, const std::vector<Center> &centers) { s.centers = centers; },
             "list of Center: the record of every finished run, appended when it ends, at a "
             "restart and when the optimizer stops: its evaluated center of mass, with sigma, "
-            "the metric and why it ended. One per run, as solutions.\n\n"
+            "the metric and why it ended. One per run, as solutions, except for a run that "
+            "stopped and is continued with a restart (a restart criterion with restart_strategy "
+            "STOP, then STOP switched to RESTART; or a stop by the budget while a restart was "
+            "due, then a larger budget): the restart evaluates the run's center of mass again "
+            "and records the run a second time, with the same x (#204).\n\n"
             "Reading returns a copy of the list and its elements, which stays valid and does "
             "not follow the optimizer; assign a list to change it.")
         .def_rw("current_best",
@@ -1317,9 +1322,11 @@ void define_parameters(nb::module_ &main)
             "matrix_adaptation CMSA), or, when settings.mu0 was given, to mu0 / lambda0 of "
             "lamb, rounded half up, at least 1.\n\n"
             "Setting it calls resize_population(mu, lamb), so the weights and the sampler "
-            "follow: the run continues as one created with this mu0. A value below 1 or above "
-            "lamb raises ValueError (#212); to change both, call resize_population. Set it "
-            "between generations. A restart that changes lamb sets it again.")
+            "follow: until the next restart the run continues as one created with this mu0. "
+            "settings.mu0 is not changed, so a restart that changes lamb (IPOP, BIPOP, the cap "
+            "of the first generation at the budget) sets mu to the default of the new lambda, "
+            "not to this mu's ratio to lamb. A value below 1 or above lamb raises ValueError "
+            "(#212); to change both, call resize_population. Set it between generations.")
         .def_prop_rw(
             "lamb",
             [](const Parameters &p) { return p.lambda; },
@@ -1335,10 +1342,12 @@ void define_parameters(nb::module_ &main)
             "first, changed by IPOP and BIPOP restarts, and capped at a restart near the end "
             "of the budget (the first generation of the new run takes at most the rest).\n\n"
             "Setting it calls resize_population(mu, lamb), as setting mu does. A value below 1 "
-            "or below mu raises ValueError (#212). Set it between generations. The restart "
-            "criteria keep the windows they computed from lamb at the start of the run until "
-            "the next restart, and a restart strategy that changes the population sets it "
-            "again.")
+            "or below mu raises ValueError (#212). Set it between generations. It is not the "
+            "same as creating the optimizer with this lambda0 when the run has restart "
+            "criteria (restart_strategy other than NONE): they keep the windows they computed "
+            "from the lamb the run started with until the next restart, and some criteria "
+            "exist only when the optimizer was created with lambda0 > 1. A restart strategy "
+            "that changes the population sets it again.")
         // shared_ptr<Adaptation> comes back as its most-derived bound type
         .def_rw("adaptation",
                 &Parameters::adaptation,
@@ -1747,7 +1756,8 @@ void define_cmaes(nb::module_ &m)
              "Raises\n"
              "------\n"
              "RuntimeError\n"
-             "    No points are pending (call ask() first).\n"
+             "    No points are pending (call ask() first; once the optimizer has stopped, the "
+             "message names the stop and the limit to raise, as ask()'s).\n"
              "ValueError\n"
              "    f or X does not match the points of ask().")
         .def_prop_ro("has_pending",
@@ -1807,7 +1817,8 @@ void define_cmaes(nb::module_ &m)
              "p.settings.budget or p.settings.max_generations was raised or p.settings.target "
              "lowered: the run continues from that state. After a stop by a restart criterion "
              "with restart_strategy STOP, setting p.settings.modules.restart_strategy to "
-             "RESTART continues with a restart.")
+             "RESTART continues with a restart (which records the run in p.stats.centers a "
+             "second time, see Stats.centers).")
         .def("stop_conditions",
              &ModularCMAES::stop_conditions,
              "Whether the optimizer should stop: then the next ask() (or step()) evaluates the "

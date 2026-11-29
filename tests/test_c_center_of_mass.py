@@ -244,7 +244,8 @@ class TestAStoppedRun(unittest.TestCase):
         es.run(counted)
         with self.assertRaisesRegex(RuntimeError, r"stopped \(budget\); raise p.settings.budget"):
             es.ask()
-        with self.assertRaises(RuntimeError):
+        with self.assertRaisesRegex(RuntimeError, r"tell\(\) without pending points: the "
+                                    r"optimizer has stopped \(budget\); raise p.settings.budget"):
             es.tell([1.0])
         self.assertTrue(es.break_conditions())
         self.assertEqual(es.__getstate__(), state)
@@ -322,7 +323,12 @@ class TestAStoppedRun(unittest.TestCase):
         es.p.settings.modules.restart_strategy = c_maes.options.RestartStrategy.RESTART
         self.assertFalse(es.break_conditions())
         self.assertTrue(es.step(sphere))
-        self.assertEqual(len(es.p.stats.centers), 2)  # the center of the restart
+        # The restart evaluates the run's center of mass again: the run is recorded twice, with
+        # the same x (documented in stats.centers; for 2.x: not again once the run has ended)
+        centers = es.p.stats.centers
+        self.assertEqual(len(centers), 2)
+        np.testing.assert_array_equal(centers[0].x, centers[1].x)
+        self.assertEqual(len(es.p.stats.solutions), 2)
         self.assertEqual(es.p.stats.t_run, 1)
 
 
