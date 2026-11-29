@@ -3,10 +3,11 @@ name: Wheels
 # Builds the wheels (configuration: [tool.cibuildwheel] in pyproject.toml) and the sdist; a
 # published release uploads them to PyPI.
 # Pull requests and pushes to master that touch what the wheels contain or test (the paths below:
-# the build, the package, the wheel tests tests/test_c_*.py, and tools/, which a wheel test reads
-# when it is there) build them without uploading: pull requests without macOS (its runners queue
-# for a long time; macOS is checked locally), master and a release on all six platforms. Run by
-# hand: gh workflow run python-publish.yml --ref <branch>
+# the build, the vendored Eigen in external/, the package, and the wheel tests tests/test_c_*.py;
+# tools/ as a precaution, although the wheel tests copy only tests/) build them without uploading:
+# pull requests without macOS (its runners queue for a long time; macOS is checked locally),
+# master and a release on all six platforms. Run by hand:
+#   gh workflow run python-publish.yml --ref <branch>
 # (The pull request and push triggers were paused during the 2.0 development, #154, and enabled
 # again for the release, #93.)
 on:
@@ -17,6 +18,7 @@ on:
       - "src/**"
       - "CMakeLists.txt"
       - "pyproject.toml"
+      - "external/**"
       - "modcma/**"
       - "tests/test_c_*.py"
       - "tools/**"
@@ -29,6 +31,7 @@ on:
       - "src/**"
       - "CMakeLists.txt"
       - "pyproject.toml"
+      - "external/**"
       - "modcma/**"
       - "tests/test_c_*.py"
       - "tools/**"

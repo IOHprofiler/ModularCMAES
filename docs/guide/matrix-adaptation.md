@@ -9,7 +9,7 @@ efficient on ill-conditioned problems. `matrix_adaptation` chooses how C, or a f
 
 | option | learns | cost per generation | time at d = 1000 | choose it for |
 |---|---|---|---|---|
-| `COVARIANCE` | full C | O(d²λ) + an O(d³) eigendecomposition every few generations | 6.1 ms | the default: the most robust choice up to a few hundred dimensions |
+| `COVARIANCE` | full C | O(d²λ) + an O(d³) eigendecomposition every few generations | 6.2 ms | the default: the most robust choice up to a few hundred dimensions |
 | `MATRIX` (MA-ES) | full M, C = M Mᵀ | O(d²λ) | 0.97 ms | high dimension, when the full covariance matters but CMA-ES is too slow |
 | `NATURAL_GRADIENT` (xNES) | full A | O(d²λ) (exact low-rank update) | 0.89 ms | as MA-ES; xNES itself with `ssa=XNES` and `weights=UTILITY` |
 | `CHOLESKY` | Cholesky factor | O(d²λ) | 2.3 ms | as MA-ES |
@@ -21,10 +21,10 @@ efficient on ill-conditioned problems. `matrix_adaptation` chooses how C, or a f
 The times are the cost of the algorithm per generation on the Apple M5 laptop of the
 [benchmarks](../performance.md#modularcmaes-matrix-adaptations), without the end of a run (the
 adaptations other than `COVARIANCE`, `SEPARABLE` and `NONE` compute the shape of the distribution
-for the record of the run once, about 66 ms at d = 1000). The cheaper adaptations are
-different algorithms, not faster versions of the default: they can need more evaluations, or fail,
-on problems where the full covariance update works. When evaluations are expensive, the cost of
-the algorithm hardly matters and `COVARIANCE` is the safe choice.
+for the record of the run once, about 66 ms at d = 1000, 45 ms for `CMSA`). The cheaper adaptations
+are different algorithms, not faster versions of the default: they can need more evaluations, or
+fail, on problems where the full covariance update works. When evaluations are expensive, the cost
+of the algorithm hardly matters and `COVARIANCE` is the safe choice.
 
 ```python
 import numpy as np
@@ -103,7 +103,7 @@ matrix.
 |---|---|
 | `COVARIANCE` | The covariance matrix adaptation of the CMA-ES (Hansen & Ostermeier 2001), with rank-one and rank-mu update, the default. C is updated every generation and eigendecomposed when 1 / (10 d (c1 + cmu)) generations have passed since the last decomposition (every generation in low dimension; O(d^3), with LAPACK from `constants.lapack_min_dim` on). Keeps its metric (`Adaptation.metric()`), so the restart criteria ConditionC and NoEffectAxis are used, as with SEPARABLE and NONE. |
 | `NONE` | No matrix adaptation (C = I): only the step size is adapted. Disables `Modules.active`, rejects `Settings.C0`. O(d lambda) per generation. |
-| `MATRIX` | MA-ES (Beyer & Sendhoff 2017): adapts a matrix M with C = M M^T directly, without the evolution path p_c (its rank-one term reads p_sigma) and without eigendecomposition; O(d^2 lambda) per generation: at d = 1000, 956 us against 6.0 ms per generation for COVARIANCE (docs/performance.md, about 6 times faster). With a step-size rule other than CSA the rank-one term is skipped in a generation with h_sigma = 0 (#160). With `Modules.active` it uses the active update of COVARIANCE, written in M (MA-ES has none; #73). |
+| `MATRIX` | MA-ES (Beyer & Sendhoff 2017): adapts a matrix M with C = M M^T directly, without the evolution path p_c (its rank-one term reads p_sigma) and without eigendecomposition; O(d^2 lambda) per generation: at d = 1000, 0.97 ms against 6.2 ms per generation for COVARIANCE (docs/performance.md, about 6 times faster). With a step-size rule other than CSA the rank-one term is skipped in a generation with h_sigma = 0 (#160). With `Modules.active` it uses the active update of COVARIANCE, written in M (MA-ES has none; #73). |
 | `SEPARABLE` | sep-CMA-ES (Ros & Hansen 2008): adapts only the diagonal of C, O(d lambda) per generation, with pycma's separable learning rates c1 and cmu. For separable problems and very high dimension; it cannot learn correlations between variables. Of `Settings.C0` it uses the diagonal. |
 | `CHOLESKY` | Cholesky-CMA-ES (Krause et al. 2016): adapts the lower triangular Cholesky factor of C with rank-one updates of the factor, without decomposing C; O(d^2 lambda) per generation. |
 | `CMSA` | CMSA-ES (Beyer & Sendhoff 2008), covariance matrix self-adaptation: C is an exponential average of the selected y y^T with time constant 1 + d (d + 1) / (2 mueff), factorized with a Cholesky decomposition every generation. Meant for StepSizeAdaptation.SA; makes the default mu lambda / 4. Disables `Modules.active`: CMSA has no active variant. |

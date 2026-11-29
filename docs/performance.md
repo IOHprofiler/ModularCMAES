@@ -95,13 +95,16 @@ How many times longer each library takes than modcma (with LAPACK; above 1: modc
 
 ## LAPACK and BLAS in high dimension
 
+The numbers of this section (the decompositions, products and inverses, and the generations before
+and after each change) were measured during the 2.0 work, with WP5 (81cb955) and the changes after
+it; they were not measured again for the run of 2026-11-29.
+
 Above d ≈ 100 the default covariance update is dominated by the eigendecomposition. Eigen's
 `SelfAdjointEigenSolver` is unblocked: at d = 1000 one decomposition takes about 165 ms, against
 48 ms for LAPACK's `dsyevd` (Apple Accelerate, one thread), which pycma calls through numpy.
 modcma therefore uses `dsyevd` from d = 120 on; below, Eigen is faster on these runs (the
 covariance matrix of the separable ellipsoid stays nearly diagonal, where Eigen's QL iteration
-converges quickly). The C++ benchmark, µs per generation (measured with WP5, 81cb955; not repeated
-for 2.0.0):
+converges quickly). The C++ benchmark, µs per generation:
 
 | eigendecomposition | d=50 | d=100 | d=200 | d=500 | d=1000 |
 |---|---|---|---|---|---|

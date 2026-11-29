@@ -93,9 +93,9 @@ with ThreadPoolExecutor(max_workers=4) as pool:
     print(list(pool.map(run, range(8))))
 ```
 
-The results do not depend on the number of threads or their order: each optimizer has its own
-seed. On the free-threaded build, 10 threads ran 4.3× more optimizer generations per second than one
-on a 10-core laptop ([benchmarks](../performance.md#parallel-threads)). With OpenBLAS, set
+The results do not depend on the number of threads or their order: each optimizer has its own seed.
+On the free-threaded build, 10 threads ran 4.55× more optimizer generations per second than one on a
+10-core laptop ([benchmarks](../performance.md#parallel-threads)). With OpenBLAS, set
 `OPENBLAS_NUM_THREADS=1` so the BLAS threads do not compete with yours.
 
 Global settings (`modcma.constants`, `set_seed`, the static tolerances of the restart criteria) are

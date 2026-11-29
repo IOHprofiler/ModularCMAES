@@ -3,8 +3,8 @@
 statistical.py runs only on the 2.0 API: modcma 1.2.0 has no `build_info`, no `set_seed` at the top
 of `c_maes` (it is `c_maes.utils.set_seed`), no vectorized `run`, and no
 `restart_strategy.max_iter`. This adapter runs the same grid on 1.2.0 (FUNCTIONS, DIMS, SEEDS,
-BUDGET_PER_DIM, TARGET, the box, read from statistical.py) and writes the same JSON, so
-`statistical.py compare` reads its output.
+BUDGET_PER_DIM, TARGET, the box, read from statistical.py) and writes the JSON of statistical.py;
+`summary` and `table` compare it with the JSON of a 2.0 run.
 
 The configurations are those of `statistical.CONFIGS` whose options exist in 1.2.0, by name:
 
@@ -12,6 +12,10 @@ The configurations are those of `statistical.CONFIGS` whose options exist in 1.2
 * left out are the options 1.2.0 does not have (`weights: UTILITY`, `ssa: TPA_INPLACE`,
   `repelling_type: ADAPTIVE`), and `max_iter`: 1.2.0 sets ExceededMaxIter's limit again at every
   restart, so a limit set from outside holds only for the first run.
+
+Some 1.2.0 cells do not repeat (every cell of `psr`, `pairwise_psr`, `psr_elitist` and `tpa_cotn`):
+1.2.0's PSR reads past the end of an array, and its normal sampler keeps a state shared between
+optimizers, so a run depends on what ran before in the same worker process.
 
 Each build runs in its own venv, with the same Python, numpy and ioh (pip install ioh):
 
@@ -22,10 +26,10 @@ Each build runs in its own venv, with the same Python, numpy and ioh (pip instal
     python -I tests/statistical_1x.py table v1.json v2.json     # solved runs per cell, Markdown
 
 `summary` and `table` compare the runs that reached the target per cell (Fisher's exact test), and
-the evaluations only on the cells that both builds solve in every run. The Mann-Whitney tests of
-`statistical.py compare` do not fit here: 2.0 ends every run with an evaluation of its center of
-mass (#111), so a run that uses the whole budget takes one evaluation more than in 1.2.0, and every
-cell that no run solves differs in its evaluations.
+the evaluations only on the cells that both builds solve in every run. `statistical.py compare`
+can read both files, but its Mann-Whitney tests do not fit here: 2.0 ends every run with an
+evaluation of its center of mass (#111), so a run that uses the whole budget takes one evaluation
+more than in 1.2.0, and every cell that no run solves differs in its evaluations.
 
 `-I` keeps the checkout off sys.path, so statistical.py is loaded from its path next to this file.
 """

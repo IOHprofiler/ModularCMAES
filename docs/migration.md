@@ -68,14 +68,16 @@ grid of the statistical tier ([the test tiers](maintainers/testing.md#the-statis
 | Builds | modcma 1.2.0 (the wheel from PyPI) and 2.0.0 (commit f96b40b), each in its own venv with Python 3.12.14 and numpy 2.5.5; macOS 27, Apple M5; 2026-11-29 |
 
 **In short.** Of the 38,850 runs of each version, 1.2.0 reached the target in 21,204 and 2.0 in
-24,832. Per cell, 2.0 solves more runs in 163 of the 1554 cells and fewer in 9 (Fisher's exact
-test, p < 0.01). Of the 111 configurations, 54 solve within 5 runs (of 350) of what they solved in
-1.2.0, 47 more than 5 runs more, and 10 more than 5 runs fewer. On the 643 cells that both versions
-solve in every run, 2.0 needs within 10 % of the evaluations of 1.2.0 (the median of the cell) in
-452 cells, fewer in 133 and more in 58 (median ratio 0.98).
+24,832. Per cell, 2.0 solves more runs in 163 of the 1554 cells and fewer in 9 (Fisher's exact test,
+p < 0.01); 147 more and 4 fewer after a Bonferroni correction over the 1554 cells. Of the 111
+configurations, 54 solve within 5 runs (of 350) of what they solved in 1.2.0, 47 more than 5 runs
+more, and 10 more than 5 runs fewer. On the 643 cells that both versions solve in every run, 2.0
+needs within 10 % of the evaluations of 1.2.0 (the median of the cell) in 452 cells, fewer in 133
+and more in 58 (median ratio 0.98).
 
-Runs that reached the target, of 25, 1.2.0 → 2.0, for the default, the configurations of one
-module, and two combinations; in bold where the counts differ with p < 0.01:
+Runs that reached the target, of 25, 1.2.0 → 2.0, for the default, the 30 configurations of one
+option (one of them `lambda0 = 1`), and three combinations; in bold where the counts differ with
+p < 0.01:
 
 | configuration | f1 d5 | f1 d20 | f2 d5 | f2 d20 | f8 d5 | f8 d20 | f10 d5 | f10 d20 | f12 d5 | f12 d20 | f15 d5 | f15 d20 | f21 d5 | f21 d20 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -99,12 +101,18 @@ module, and two combinations; in bold where the counts differ with p < 0.01:
 | `tpa` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 23 → 21 | 21 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 25 | 0 → 0 | 0 → 0 | 2 → 1 | 0 → 3 |
 | `tpa_elitist` | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 20** | **0 → 20** | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 24** | 0 → 0 | 0 → 0 | 0 → 2 | 0 → 6 |
 | `threshold` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 24 | 21 → 24 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 5 → 2 | 6 → 2 |
+| `restart` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 24 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 12 → 14 | 24 → 24 |
 | `xnes` | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | **0 → 20** | 0 → 0 | 25 → 25 | 0 → 0 | **0 → 10** | 0 → 0 | 0 → 0 | 0 → 0 | 3 → 2 | 4 → 8 |
+| `lpxnes` | 25 → 25 | 25 → 25 | **25 → 15** | **0 → 22** | 25 → 19 | 0 → 4 | **0 → 17** | **0 → 20** | 0 → 4 | 0 → 5 | 0 → 0 | 0 → 0 | 2 → 1 | 3 → 4 |
 | `mirrored` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 22 → 24 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 2 → 1 | 5 → 8 |
 | `halton` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 22 → 23 | 24 → 24 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 2 → 1 | 7 → 8 |
 | `sobol` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 24 | 22 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 1 → 3 | 6 → 4 |
+| `scaled_uniform` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 23 → 23 | 23 → 21 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 4 → 0 | 6 → 7 |
 | `laplace` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 13 → 22 | 19 → 22 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 1 → 1 | 6 → 7 |
+| `logistic` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 21 → 22 | 24 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 2 → 1 | 7 → 10 |
+| `double_weibull` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 19 → 22 | 22 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 3 → 1 | 7 → 5 |
 | `sa` | 25 → 25 | **0 → 25** | 25 → 25 | 0 → 0 | 25 → 21 | 0 → 1 | **0 → 25** | 0 → 0 | **0 → 25** | 0 → 0 | 0 → 0 | 0 → 0 | 2 → 0 | 7 → 3 |
+| `sample_sigma` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 23 → 21 | 25 → 22 | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 25** | 0 → 0 | 0 → 0 | 2 → 0 | 5 → 4 |
 | `elitist_active` | 25 → 25 | 25 → 25 | 19 → 25 | 25 → 25 | 14 → 19 | 20 → 20 | 20 → 25 | 25 → 25 | **4 → 25** | **0 → 25** | 0 → 0 | 0 → 0 | 2 → 1 | 8 → 6 |
 | `restart_coverage` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 2 → 1 | 0 → 0 | 17 → 19 | 24 → 25 |
 
@@ -228,8 +236,12 @@ module, and two combinations; in bold where the counts differ with p < 0.01:
 
 * TPA with elitism, `tpa_elitist`: 0 → 247 of 350 runs (ties of TPA's points, #78; a generation
   that keeps every parent, #179).
-* PSR, `psr`, `pairwise_psr`, `psr_elitist`: 4–11 → 239–251 (the constants of Loshchilov 2014,
-  #83; its ties, #120; the values of pairwise selection, #75).
+* PSR, `psr`, `pairwise_psr`, `psr_elitist`: 4–11 → 239–251, mainly because 1.2.0's PSR read the
+  ranks of the previous generation past the end of an array, undefined behaviour (fixed in
+  d588cc1, after the release): 2.0 with 1.2.0's constants of PSR (cs = 0.9, damps = 2 − 2/d)
+  still solves 25 of 25 on f1, f2 and f10 at d = 5 and on f1 at d = 20, where 1.2.0 solved 0–4.
+  Also its ties (#120, `psr_elitist`) and the values of pairwise selection (#75,
+  `pairwise_psr`).
 * `mu_high_active` (λ = 10, µ = 7, `active`): 33 → 253; positive values among the negative
   weights for µ > λ/2 (#73).
 * Elitism with the active update: `natural_gradient_elitist_active` 0 → 217, `elitist_active`
@@ -237,8 +249,8 @@ module, and two combinations; in bold where the counts differ with p < 0.01:
   pool, #161); `matrix_elitist` 78 → 246 (the inverse of M, #74).
 * `pairwise_msr`: 56 → 253 (the losers of the pairs keep their values, #75).
 * The sampled step sizes (`sa`, `sample_sigma`, `lpxnes`, `ipop_sa`, `cholesky_sa`, `matrix_sa`,
-  ...): 56 to 94 runs more each (one step size per point, CMSA's learning rate, the mean shift
-  divided by the recombined step size, #71).
+  `sa_elitist`, `elitist_sa_cmsa`, ...): 46 to 94 runs more each (one step size per point, CMSA's
+  learning rate, the mean shift divided by the recombined step size, #71).
 * xNES: `natural_gradient_lpxnes` 1 → 145 and the XNES rules (#72); with elitism (#172), with
   the active update (#175), and `MATRIX` with `XNES` (#160).
 
@@ -247,18 +259,21 @@ module, and two combinations; in bold where the counts differ with p < 0.01:
 * `cholesky_xnes`: 179 → 142 (BBOB f12 at d = 5: 25 → 9; f2 and f10 at d = 20: 12 and 8 → 0).
   With a budget of 20,000·d, 2.0 solves 24, 25 and 25 of these runs, 1.2.0 still 25, 12 and 8:
   the 2.0 runs are slower (a median of 147,000 to 156,000 evaluations at d = 20) but no longer
-  stall. Neither 1.2.0's XNES rate nor its cµ brings the runs within 3000·d back; the stalled
-  rank-one update with XNES (#160) is the likely cause, not isolated.
+  stall. Neither 1.2.0's XNES rate nor its cµ brings the runs within 3000·d back. The likely cause
+  (not isolated): with XNES, 2.0 stalls the rank-one update of `CHOLESKY` by h_σ (#160).
 * `separable_xnes_active`: 108 → 86 (f2 at d = 20: 25 → 0). Either 1.2.0's XNES rate (cs = 0.01,
-  #72) or 1.2.0's learning rates of `SEPARABLE` (#73) brings it back to 25 of 25; 2.0 follows
-  Krause et al. (2017) and pycma in both.
+  #72) or 1.2.0's learning rates of `SEPARABLE` (#73) brings it back to 25 of 25 (isolated); 2.0
+  follows Krause et al. (2017) for the XNES rate and pycma for the rates of `SEPARABLE`.
 * `natural_gradient_xnes` and `natural_gradient_mxnes`: 17 runs fewer each (f8 at d = 20:
-  22 → 9 with `XNES`); the learning rates of `NATURAL_GRADIENT` changed (#72), not isolated.
+  22 → 9 with `XNES`). The learning rates of `NATURAL_GRADIENT` changed (#72); with 1.2.0's rates
+  set in 2.0, f8 at d = 20 solves 17 of 25 (measured in the review of PR #223), so #72 explains
+  part of the loss, not all.
 * `msr`: 257 → 250 (f8 and f12 at d = 20: 25 → 20 and 25 → 22): MSR follows Ait ElHara et al. and
   pycma (#83), faster on the sphere and the ellipsoids, less often successful on Rosenbrock and
   the bent cigar within the budget.
-* `sequential_sa`: 78 → 71 (f2 at d = 5: 25 → 3): sequential selection stops after µ points
-  (#197), which leaves SA almost no signal (the [compatibility page](guide/compatibility.md)).
+* `sequential_sa`: 78 → 71 (f2 at d = 5: 25 → 3, f8 at d = 5: 24 → 12, against a gain on f1 at
+  d = 20: 0 → 25): sequential selection stops after µ points (#197), which leaves SA almost no
+  signal (the [compatibility page](guide/compatibility.md)).
 * `bipop_mu0`, `ipop_coverage`, `mirrored_resample`, `natural_gradient`: 6 or 7 runs fewer of
   350; none of their cells differs with p < 0.01.
 
@@ -268,14 +283,18 @@ Two configurations that solve more in total lose one cell each: `elitist_sa_cmsa
 The default configuration and most configurations of one module solve the same runs within a few
 (CSA's learning rate, #138, and cµ, #205, change every CSA configuration a little).
 
-**What was checked, and what not.** The counts are from one machine and one set of seeds; on
-another platform the runs of 2.0 differ in the last bits ([reproducibility](guide/reproducibility.md)),
-and the counts can move by a few runs. Not compared: other functions, instances, dimensions and
-budgets; the options that 1.2.0 lacks. The evaluations are compared only where both versions solve
-every run: 2.0 ends every run with an evaluation of its center of mass (#111), so a run that uses
-the whole budget takes one evaluation more than in 1.2.0, and the evaluations of an unsolved cell
-say nothing. The causes of the losses are named where an experiment isolated them, as above.
-To repeat it:
+**What was checked, and what not.** The counts are from one machine and one set of seeds; on another
+platform the runs of 2.0 differ in the last bits ([reproducibility](guide/reproducibility.md)), and
+the counts can move by a few runs. Some 1.2.0 counts do not repeat at all: a rerun changes every
+cell of `psr`, `pairwise_psr`, `psr_elitist` and `tpa_cotn`, and `ipop_sa` on f15 at d = 5 (`psr` on
+f1 at d = 5: 4, 3 or 11 runs), because of PSR's out-of-range read and because 1.2.0's normal sampler
+(Box–Muller) keeps a state shared between optimizers, which depends on what ran before in the same
+worker process; the PSR counts of 1.2.0 above are one draw. Not compared: other functions,
+instances, dimensions and budgets; the options that 1.2.0 lacks. The evaluations are compared only
+where both versions solve every run: 2.0 ends every run with an evaluation of its center of mass
+(#111), so a run that uses the whole budget takes one evaluation more than in 1.2.0, and the
+evaluations of an unsolved cell say nothing. Each cause of a loss above is marked as isolated by an
+experiment or not. To repeat it:
 
 ```bash
 # in a venv with modcma==1.2.0 and ioh, and in one with modcma 2.0 and ioh

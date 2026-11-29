@@ -59,10 +59,11 @@ GitHub release, the job `upload_pypi` uploads them with trusted publishing (OIDC
 `pypi`, `id-token: write`): no token is stored.
 
 Triggers: a pull request or a push to master that changes what the wheels contain or test
-(`bindings/`, `include/`, `src/`, `CMakeLists.txt`, `pyproject.toml`, `modcma/`,
-`tests/test_c_*.py`, `tools/` or the workflow), a published release, and a run by hand. `tools/` is
-there because `test_c_variant_count` reads `tools/count_variants.py` when it exists: a change of
-`tests/` and `tools/` alone (#130) once broke the wheel tests on every platform. A pull request
+(`bindings/`, `include/`, `src/`, `CMakeLists.txt`, `pyproject.toml`, `external/` (the vendored
+Eigen), `modcma/`, `tests/test_c_*.py`, `tools/` or the workflow), a published release, and a run
+by hand. A new wheel test is covered: #130 added `tests/test_c_variant_count.py`, which needed
+`tools/` and broke the wheel tests on every platform. `tools/` itself is only a precaution: the
+wheel tests copy `tests/` alone, so they never read it. A pull request
 builds on Linux and Windows only (macOS runners queue for a long time; check macOS locally);
 master, a release and a run by hand build on all six platforms. A new push to a pull request
 cancels the run it supersedes. The pull request and push triggers were paused during the 2.0

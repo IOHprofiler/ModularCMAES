@@ -61,11 +61,12 @@ fixed before any comparison: no cell differs after a Bonferroni correction, and 
 tests have a raw p below 0.05. The configurations, functions and the criterion are in the script's
 docstring and its constants.
 
-`tests/statistical_1x.py` runs the same grid on modcma 1.2.0, whose API `statistical.py` cannot
-use, for the configurations whose options exist in 1.2.0, and writes the same JSON; `table` prints
-the runs that reached the target per cell, of both builds. Its docstring has the commands and the
-configurations it leaves out. It compares 2.0 with the last release (#93); the criterion above is
-not meant for it, since 2.0 changes results on purpose.
+`tests/statistical_1x.py` runs the same grid on modcma 1.2.0, whose API `statistical.py` cannot use,
+for the configurations whose options exist in 1.2.0, and writes the same JSON; `summary` gives the
+totals of both builds (runs that reached the target, the cells that differ, the evaluations on the
+cells both solve) and `table` the runs that reached the target per cell. Its docstring has the
+commands and the configurations it leaves out. It compares 2.0 with the last release (#93); the
+criterion above is not meant for it, since 2.0 changes results on purpose.
 
 ### The unit tests
 
