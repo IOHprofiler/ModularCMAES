@@ -10,8 +10,8 @@ Float ThresholdConvergence::threshold(const Float expected_length,
                                       const size_t budget,
                                       const size_t evaluations) const
 {
-    // evaluations can exceed the budget in ask-tell: the remaining share is then 0 (size_t
-    // would wrap around)
+    // evaluations can exceed the budget when the budget is lowered during a run (since #204 a run
+    // stops at its budget otherwise): the remaining share is then 0 (size_t would wrap around)
     const Float remaining =
         evaluations < budget
             ? static_cast<Float>(budget - evaluations) / static_cast<Float>(budget)
