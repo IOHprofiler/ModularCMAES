@@ -33,7 +33,7 @@ class BoundCorrection:
         """
         Correct individual `index` of the population in place.
 
-        Counts it in `n_out_of_bounds` when it is outside the bounds and, unless the method is NONE, applies `correct_x`; X, X_transformed, Y and Z of the individual are then updated, y = (x - m) / s with the individual's step sizes s and z = A^-1 y.
+        Counts it in `n_out_of_bounds` when it is outside the bounds and, unless the method is NONE, applies `correct_x`; X, X_transformed, Y and Z of the individual are then updated, y = (x - m) / s with the individual's step sizes s and z = A^-1 y. NONE leaves the individual as it is. RESAMPLE (which samples the individual again instead) moves only a coordinate of width 0 outside the box, to lb_i (#201), and otherwise also leaves the individual as it is, with its sampled Y and Z; before 2.0 it recomputed them, which changed them by rounding (#209).
 
         Parameters
         ----------

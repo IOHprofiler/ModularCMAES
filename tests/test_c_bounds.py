@@ -604,5 +604,36 @@ class TestBestInTheBox(unittest.TestCase):
             self.assertTrue(np.isfinite(many.f_min))
 
 
+class TestResampleKeepsTheSample(unittest.TestCase):
+    """A point that RESAMPLE keeps after 5 d rejected tries is not moved, so its y and z stay the
+    sampled ones. They were recomputed from x by inversion, which changed them by rounding: the kept
+    point of a mirrored pair, or of TPA_INPLACE's test pair, was no longer the exact mirror of its
+    partner (#209)."""
+
+    def pairs_after(self, steps, **kwargs):
+        es = make(5, seed=3, budget=10**6, sigma0=1.0, bound_correction="RESAMPLE",
+                  lb=np.full(5, -1.0), ub=np.full(5, 0.5), **kwargs)
+        sphere = lambda x: float(np.sum((np.asarray(x) - 0.3) ** 2))  # noqa: E731
+        outside = 0
+        for _ in range(steps):
+            es.ask()
+            pop = es.p.pop
+            n = pop.n - pop.n % 2
+            outside += int(np.sum(~inside(pop.X.T[:n], es.p.settings.lb, es.p.settings.ub)))
+            yield pop, n
+            es.tell([sphere(x) for x in pop.X_transformed.T])
+        self.assertGreater(outside, 0, "no point was kept outside the box")
+
+    def test_mirrored_pairs_stay_exact(self):
+        for pop, n in self.pairs_after(15, mirrored="MIRRORED"):
+            np.testing.assert_array_equal(pop.Z[:, 1:n:2], -pop.Z[:, 0:n:2])
+
+    def test_tpa_inplace_pair_stays_exact(self):
+        for t, (pop, _) in enumerate(self.pairs_after(15, ssa="TPA_INPLACE")):
+            if t > 0:  # the test points: from the second generation of a run on
+                np.testing.assert_array_equal(pop.Z[:, 1], -pop.Z[:, 0])
+                np.testing.assert_array_equal(pop.S[:, 1], pop.S[:, 0])
+
+
 if __name__ == "__main__":
     unittest.main()

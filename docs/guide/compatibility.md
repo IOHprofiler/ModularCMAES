@@ -31,7 +31,7 @@ change of λ to or from 1 when it is created ([settings](settings.md#changing-th
 | `ssa=SA` or `LPXNES` | sampled step sizes (`sample_sigma`) are always on |
 | `weights=UTILITY` | `active` on (the utilities of the worse half are negative; every matrix update uses all of them) |
 | `matrix_adaptation=NATURAL_GRADIENT` with `active` and the default weights | `weights=UTILITY`: xNES's active form (CMA-ES's negative weights broke it) |
-| `mirrored=PAIRWISE` with `sequential_selection` | the generation stops only after complete pairs, after 2µ + 2 points at the earliest (µ + 1 without `PAIRWISE`) |
+| `mirrored=PAIRWISE` with `sequential_selection` | the generation stops only after complete pairs: after µ points at the earliest, rounded up to even (µ without `PAIRWISE`). Before 2.0, after 2µ + 2 (µ + 1), so that with the default µ = λ/2 it never stopped (#197). With the default µ, a generation stopped after µ points has only µ/2 winners, so the µ points that the mean recombines include losers of their pairs, with positive weights (before #197, with 2µ + 2 points, all µ were winners) |
 | `matrix_adaptation=NATURAL_GRADIENT` | `cc`, the learning rate of A, is xNES's η_B/2; with `ssa=XNES` also `cs` is xNES's η_σ. The other step-size rules keep their own `cs` (#72) |
 | `ssa=LPXNES` | `cs` = min(1, 9µ_eff/(10√d)): Krause et al.'s rate, capped at 1 by modcma (above 1 the update overshoots; 1.29 at d = 2) (#72) |
 | a `cs` above 1 (`XNES` with a large λ: 13.8 at d = 2, λ = 100) | the path p_σ (h_σ, MATRIX's rank-one update) has the rate 1, the current step (`Weights.cs_path`); with `cs` above 2 it became NaN (#72) |
@@ -51,7 +51,7 @@ change of λ to or from 1 when it is created ([settings](settings.md#changing-th
 | `center_placement` | without restarts (as for repelling): it only places restarts, the first run starts at `x0` (or the center of the bounds). `X0` and `CENTER` coincide without `x0`, `ZERO` and `CENTER` for a symmetric box |
 | `NOVELTY_WEIGHTED`, `MAXIMIN_TABOO` | without repelling restarts (empty archive): they are `UNIFORM` |
 | `sample_sigma=False` | with `ssa=SA` or `LPXNES` (forced on) |
-| `sequential_selection` | with `PAIRWISE` and the default µ = λ/2 (its earliest stop, after 2µ + 2 points, is past the whole generation); with λ = 1 |
+| `sequential_selection` | when its earliest stop, after µ points (with `PAIRWISE` rounded up to even), is the whole generation (µ = λ; with `PAIRWISE` also µ = λ − 1, as for λ = 2); with λ = 1 |
 | `weights`, `elitist`, `ssa`, IPOP/BIPOP, `mirrored=PAIRWISE` | with λ = 1 (overridden) |
 | `mirrored=MIRRORED` | with λ = 1: the pairs are formed within a generation, and its one individual is unpaired |
 | `fast_sampling` | with a sampler other than `UNIFORM` + `GAUSSIAN` |
@@ -80,7 +80,11 @@ algorithms.
   beyond the λ/2 winners, so the active update has no effect with pairwise selection, whatever µ;
   with `EQUAL` or `EXPONENTIAL` weights and µ < λ/2 the winners from rank µ + 1 on get negative
   weights. `MSR` and `PSR` compare the ranked points only; the statistics and the restart criteria
-  read every value.
+  read every value. With sequential selection a generation can stop with fewer than µ winners
+  (after µ points: µ/2 winners); the mean and the matrix then weight the first µ points of the
+  sorted population, losers included, with positive weights (#197). On a sphere (d = 5, 300
+  generations) every stopped generation had losers among the µ with λ = 12, µ = 6, and 47 of 113
+  with µ = 3. Recombining only the winners in such a generation is planned for 2.x (#219).
 * **µ other than ⌊λ/2⌋ with the default weights** (a given `mu0`, which IPOP and BIPOP scale with
   λ, and the default µ = λ/4 of `SA` and `CMSA`): the weights of a population of 2µ, as pycma with
   `CMA_mu` (#73): w′ᵢ = ln(µ + ½) − ln i, positive for the µ
@@ -111,10 +115,11 @@ algorithms.
   * **`TPA` and `TPA_INPLACE`** count a generation whose selection kept every parent (no offspring
     among the µ selected) as a failure (#179). The mean did not move in it, so the next
     generation has nothing to test along the mean shift: `TPA` evaluates no test points there
-    and takes r = −½ (`-a_tpa`), and `ask()` returns λ points; `TPA_INPLACE` samples ordinary
-    offspring instead of its pair and takes z = −1. No TPA source covers elitism: Hansen (2008)
-    and Hansen, Atamna & Auger (2014) define TPA for comma selection, and pycma's `CMA_elitist`
-    adds only the best solution so far, so its mean always moves. The rule follows the success
+    and takes r = −½ (`-a_tpa + b_tpa`, with `b_tpa` = 0 by default), and `ask()` returns λ
+    points; `TPA_INPLACE` samples ordinary offspring instead of its pair and takes z = −1. No
+    TPA source covers elitism: Hansen (2008) and Hansen, Atamna & Auger (2014) define TPA for
+    comma selection, and pycma's `CMA_elitist` adds only the best solution so far, so its mean
+    always moves. The rule follows the success
     rules of elitist ESs (Rechenberg's 1/5th rule; the (1+1)-CMA-ES of Igel, Suttorp & Hansen
     2006), in which a generation without a successful offspring is a failure. Before #179 TPA
     compared two points that differed from m only by rounding, and σ diverged (to 1e205 to
@@ -141,8 +146,9 @@ algorithms.
   shift, from the second generation of a run on.
   * With `MIRRORED` and `PAIRWISE` they are the first pair. With `PAIRWISE` the worse of them is
     not ranked for the update, but the rank difference reads the values of all offspring, as pycma.
-  * Sequential selection cannot stop a generation before both are evaluated (its earliest stop is
-    after µ + 1 ≥ 2 points); the ranks are then among the evaluated offspring.
+  * Sequential selection cannot stop a generation before both are evaluated: with µ = 1 its
+    earliest stop, after µ points, would fall between them, and is moved after the pair (#197).
+    The ranks are then among the evaluated offspring.
   * With orthogonal sampling the first draw of the block gives the length of the pair, and the
     pair is not orthogonal to the other samples.
   * With sampled step sizes (`sample_sigma`) the second point takes the step size of the first.
@@ -282,6 +288,7 @@ where noted. None of them has an open issue; `ADAPTIVE` repelling is studied in 
 | `ssa=XNES` with `weights=EQUAL` | the runs fail, with or without `active` (#180). Ellipsoid with `COVARIANCE` (x0 uniform in [−3, 3]^d, σ₀ = 2, 10⁴·d evaluations, 20 runs): 0 runs reach 1e-8 at d = 5, 10 and 20, with 68–207 restarts per 20 runs. Sphere at d = 10: 1 of 5 runs. `MXNES` and `CSA` with `EQUAL` solve all of these. Measured on master 091c577 by the investigation of #175. The cause has not been measured; the investigation's explanation: with equal weights over the µ = λ/2 best, xNES SA's signal Σ wᵢ(‖zᵢ‖² − d) has no drift on a linear function, since the better and the worse half have the same distribution of ‖z‖². Nothing raises σ then, and the curvature lowers it |
 | `repelling_type=ADAPTIVE` | experimental: modcma's own work in progress, without a published source. In the experiment of #158 (BBOB f21 and f22, d = 5 to 40, `RESTART` and `IPOP`) it solved 99 of 240 runs, against 107 without repelling and 144 with `COVERAGE` |
 | `matrix_adaptation=NATURAL_GRADIENT` with `ssa=LPXNES` at small d | LPXNES keeps its own rate (cs = 1 at d = 5; before #72 NATURAL_GRADIENT gave it xNES's 0.25): BBOB at d = 5 (7 functions, 25 runs each) solves 66 of 175 runs, 118 on master 20bdf27; at d = 20 79 of 175, 0 on master |
+| `sequential_selection` with `ssa=SA` | a generation that stops after µ points (#197) selects all of them, and SA's σ, the weighted geometric mean of the selected step sizes over that of the population, then has almost no signal. With the default µ = λ/4, BBOB (7 functions, 25 runs each) reaches 1e-8 in 71 of 350 runs at d = 5 and 20 and in 77 of 350 at d = 2 and 3; before #197, when the stop needed µ + 1 points, 133 and 252 (master dfc4abf). `SA` without sequential selection: 150 and 265. An earliest stop after µ + 1 points would recover it: 121 and 249 runs, measured by emulating it with `seq_cutoff_factor` = (µ + 1)/µ (PR #213). The framework paper and the decision on #197 say µ (#219) |
 | `weights=UTILITY` with `bound_correction=TOROIDAL` or `sample_transformation=CAUCHY` | far points (wrapped around, heavy tails) pull the mean through their negative utilities |
 | `lambda0=2` | allowed for experiments, but many modules fail. On a rotated ellipsoid (d = 5, 5 seeds), 0 of 5 runs converge with `elitist`, `MATRIX`, `CMSA`, `MSR`, `PSR`, `SR`, `MXNES`, and with `restart_strategy` `RESTART` or `STOP`, whose criteria end the runs early. The default configuration needs about 6× the evaluations of λ = 4 |
 | `lambda0=3` | close to λ = 4 for most modules (same measurement), except `sample_transformation=CAUCHY` (0 of 5) and `MXNES` (0 of 5 on the ellipsoid); `SR`, `CMSA` and `MSR` need about 2× the evaluations |

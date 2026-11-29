@@ -193,9 +193,10 @@ void FlatFitness::update(const parameters::Parameters &p)
 
     const size_t time_since_restart = p.stats.t - last_restart;
     // With sequential selection the population can be shorter than lambda: its last individual
-    // then (the columns after it are stale, #119)
+    // then (the columns after it are stale, #119). A population of one (mu = 1, stopped after its
+    // first individual, #197) has no second value: it is not flat
     const auto index = std::min<size_t>(flat_fitness_index, p.pop.n - 1);
-    flat_fitnesses(p.stats.t % p.settings.dim) = p.pop.f(0) == p.pop.f(index);
+    flat_fitnesses(p.stats.t % p.settings.dim) = index > 0 && p.pop.f(0) == p.pop.f(index);
     if (time_since_restart > static_cast<size_t>(flat_fitnesses.size()))
     {
         const size_t n_flat_fitness = static_cast<size_t>(flat_fitnesses.sum());

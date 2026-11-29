@@ -108,7 +108,9 @@ The matrix updates share static helpers in `src/matrix_adaptation.cpp` (#206):
 
 * `update_weights` and `matrix_update_weights`: the weights of the update for the population as it
   is (sequential selection, pairwise selection, the points elitism dropped), with negative weights
-  stalled when the update must not shrink (#175);
+  stalled when the update must not shrink (#175). A generation that sequential selection stopped
+  with fewer than µ ranked points (after µ points with `PAIRWISE`: µ/2 winners) gives the losers
+  among the first µ points positive weights (#197, #219);
 * `weighted_steps` and `active_steps`: the steps the weights apply to, including the points that
   elitism dropped, which get the negative weights (#161);
 * `adapt_rank_one_paths`, with the enum `HSigma` for the rule of h_σ;

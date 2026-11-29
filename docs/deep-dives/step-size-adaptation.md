@@ -42,19 +42,21 @@ logistic and double-Weibull transformations their own, not √d as before 2.0
 **What modcma does.** Two extra points per generation, x± = m ± ½σ⟨y⟩: half the last step of
 the mean, with ⟨y⟩ = Δm the last mean shift in units of the step size (as for [CSA](#csa)) and σ
 the step size that sampled it. They are evaluated with the population (in its first batch: they
-do not depend on its values); s ← (1 − c)s + c·r with r = −0.5 when f(x−) < f(x+), 0.5 when
-f(x+) < f(x−) and 0 on a tie, c = 0.3, then σ ← σ·eˢ. With ask–tell, `ask()` returns λ + 2
-points (λ with elitism after a generation that kept every parent, [below](#tpa-with-elitism)).
+do not depend on its values); s ← (1 − c)s + c·r with r = −0.5 + β when f(x−) < f(x+), 0.5 when
+f(x+) < f(x−) and 0 on a tie, c = 0.3, then σ ← σ·eˢ (β = `b_tpa` = 0 by default). With
+ask–tell, `ask()` returns λ + 2 points (λ with elitism after a generation that kept every parent,
+[below](#tpa-with-elitism)).
 
 **Compared with Hansen (2008).** The paper's test points are x± = m ± α σ⟨y⟩ with α = 0.5
 (Eqs. (8), (9), (13)) and the σ that sampled the generation ("the original step-size is used for
 updating m", Sec. 2.2). A full-length step "extends the step further" and biases the step size
-low, so the paper takes half of it. Its update is α_s ← (1 − c)α_s + c α_act with α_act = −α′ when
-x− is better and α′ otherwise (Eq. (10), α′ = 0.5, β = 0), σ ← σ exp(α_s), c = 0.3: modcma's, but
-for the tie. Before #167 the points were m ± σ_new⟨y⟩, about one step of the mean (between 0.6 and
-1.65 steps), from the Python implementation of the framework and ModEA, which used exactly one
-step. On BBOB (f1, f2, f10, f15; d = 5 and 20; 15 runs) the length changed the evaluations by 2 %
-or less, within the noise (#167).
+low, so the paper takes half of it. Its update is α_s ← (1 − c)α_s + c α_act with α_act = −α′ + β
+when x− is better and α′ otherwise (Eq. (10), α′ = 0.5, β = 0), σ ← σ exp(α_s), c = 0.3: modcma's,
+but for the tie. Before 2.0 `b_tpa` (β) was added to the other case, α′ + β; with the default 0
+the two agree (#205). Before #167 the points were m ± σ_new⟨y⟩, about one step of the mean
+(between 0.6 and 1.65 steps), from the Python implementation of the framework and ModEA, which
+used exactly one step. On BBOB (f1, f2, f10, f15; d = 5 and 20; 15 runs) the length changed the
+evaluations by 2 % or less, within the noise (#167).
 
 **Compared with pycma.** pycma's `CMAAdaptSigmaTPA` is the later version of Hansen, Atamna & Auger
 (2014): `TPA_INPLACE` below. A tie (f(x−) = f(x+), as after a restart, when Δm = 0) gives r = 0,
@@ -78,7 +80,8 @@ before, so TPA evaluated points outside the box, and one could be reported as th
 of the µ selected points is an offspring, is a failure. Its mean is the mean of the same parents
 with the same weights: it did not move, up to rounding. The test of a mean shift is made in the
 next generation, and that generation evaluates no test points (`ask()` returns λ points) and
-takes r = −½ (`-a_tpa`). The budget still reserves the two points.
+takes r = −½ (`-a_tpa + b_tpa`, with `b_tpa` = 0 by default). The budget still reserves the two
+points.
 
 * **Why.** Both test points of a zero step are m. In floating point, m = m_old + Σ wᵢ(xᵢ − m_old)
   differs from m_old by about 1e-17, so the two points differed only in the last bits, and
@@ -230,7 +233,26 @@ exceeded 2 for µ_eff > 2.22√d, which made p_σ NaN.
 * σ ← σ·exp((p − 2/11)/((1 − 2/11)·damps)), damps = 1 + d/2.
 
 For λ = 1 the best of the run is the parent, so this is the success rule of the (1+1)-CMA-ES
-(Igel et al. 2006), which the Settings select automatically.
+(Igel, Suttorp & Hansen 2006, Algorithm 1 and Table 1: d = 1 + n/2, p_t = 2/11, c_p = 1/12), which
+the Settings select automatically. For λ > 1 modcma keeps these constants and counts one success
+per generation.
+
+**Compared with the (1+λ)-CMA-ES.** Igel, Hansen & Roth (2007) define the success rule for λ
+offspring: p ← (1 − c_p)p + c_p·λ_succ/λ, with λ_succ the number of offspring at least as good as
+the parent, c_p = p_t λ/(2 + p_t λ), p_t = 1/(5 + √λ/2) and damps = 1 + d/(2λ); for λ = 1 these
+are the (1+1) constants. The paper was not available to check (paywalled); the rule above is that
+of DEAP (`cma.StrategyOnePlusLambda`, which cites it), and its λ = 1 case agrees with Igel,
+Suttorp & Hansen (2007, EMO), Sec. 4. modcma does not implement it (#205; an option for 2.x,
+#218):
+* the decision of #205 was the λ-dependent c_p provided that SR counts successes as that rule
+  does; it does not, so SR keeps c_p = 1/12. (The decision named Igel, Suttorp & Hansen 2006 as the
+  source of the λ-dependent c_p; that paper has the (1+1)-CMA-ES only.)
+* On BBOB (7 functions, 25 runs, d = 2, 5, 20), with λ-dependent c_p alone SR solved about as many
+  runs as with 1/12 (d = 5: 125 against 126 of 175). Counting the share of successful offspring
+  halved the evaluations on the sphere, saved 20–35 % on the ellipsoids at d ≤ 5, but at d = 20
+  cost 20–70 % on f2, f8 and f10 and solved the bent cigar in 2 to 5 of 25 runs instead of 23. The
+  whole (1+λ) rule was as good as this SR with elitism and worse with comma selection at d = 20
+  (measured for #205, PR #213).
 
 **SR is designed for elitist selection.** In the (1+1)-ES a success means beating the parent, and
 the parent is always the best point so far. modcma also allows SR without elitism, and then

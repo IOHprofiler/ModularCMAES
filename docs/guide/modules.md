@@ -23,7 +23,7 @@ flowchart TD
 | `ssa` | `CSA`, `TPA`, `MSR`, `XNES`, `MXNES`, `LPXNES`, `PSR`, `SR`, `SA`, `TPA_INPLACE` | how the step size is adapted | [step-size adaptation](step-size-adaptation.md) |
 | `active` | off, on | negative weights for the worst points in the covariance update | [selection](selection.md) |
 | `elitist` | off, on | (µ + λ) instead of (µ, λ) selection | [selection](selection.md) |
-| `sequential_selection` | off, on | stop a generation early once it has enough improvements | [selection](selection.md) |
+| `sequential_selection` | off, on | stop a generation at the first point that improves on the previous generation, after at least µ points | [selection](selection.md) |
 | `weights` | `DEFAULT`, `EQUAL`, `EXPONENTIAL`, `UTILITY` | the recombination weights (`UTILITY`: NES's, also for the mean) | [selection](selection.md) |
 | `mirrored` | `NONE`, `MIRRORED`, `PAIRWISE` | sample points in mirrored pairs (and select one of each pair) | [sampling](sampling.md) |
 | `orthogonal` | off, on | orthogonalize the samples of a generation | [sampling](sampling.md) |
@@ -179,9 +179,9 @@ from the code, `tools/count_variants.py`:
 | What is counted | Combinations | Distinct variants |
 |---|---|---|
 | The framework paper (de Nobel et al. 2026, [citing](../citing.md)): 14 modules | | 14,859,936 |
-| 14 modules: the 13 algorithmic modules and bound correction | 40,642,560 | 21,954,240 |
-| 13 algorithmic modules (bound correction counted as an option) | 5,806,080 | 3,136,320 |
-| All 17 fields of `Modules`, every value | 2,438,553,600 | 708,676,416 |
+| 14 modules: the 13 algorithmic modules and bound correction | 40,642,560 | 25,401,600 |
+| 13 algorithmic modules (bound correction counted as an option) | 5,806,080 | 3,628,800 |
+| All 17 fields of `Modules`, every value | 2,438,553,600 | 825,961,248 |
 
 **The 13 algorithmic modules** are the components of the search, whose options are alternative
 mechanisms from the literature and act on any problem: `sampler`, `sample_transformation`,
@@ -210,17 +210,15 @@ strategy); the code counts more:
   `CMSA` switch `active` off; of all 17 fields, these alone leave 1,626,972,480 of the
   2,438,553,600 combinations;
 * the options without effect of the [compatibility](compatibility.md) page, each checked in the
-  code: `sample_sigma` is forced on for `SA` and `LPXNES`; sequential selection with `PAIRWISE`
-  and the default µ = λ/2 has no effect (its earliest stop, after 2µ + 2 points, is past the
-  whole generation); with
+  code: `sample_sigma` is forced on for `SA` and `LPXNES`; with
   `restart_strategy=STOP` center placement and repelling have no effect; `repelling_metric` acts
   only with repelling, and `CURRENT` and `ARCHIVED` equal `EUCLIDEAN` without a matrix;
   `NOVELTY_WEIGHTED` and `MAXIMIN_TABOO` equal `UNIFORM` without repelling.
 
 **Repelling with `restart_strategy=NONE`.** The module counts follow the paper: repelling needs a
 restart strategy. `NONE` still restarts a run whose matrix cannot be updated (`UnableToAdapt`),
-where repelling acts; counted that way, the 14 modules give 26,345,088 variants and the 13 give
-3,763,584. The count of all 17 fields uses this rule.
+where repelling acts; counted that way, the 14 modules give 30,481,920 variants and the 13 give
+4,354,560. The count of all 17 fields uses this rule.
 
 Not applied, because they depend on the problem: `X0` = `CENTER` without an `x0`, `ZERO` =
 `CENTER` for a symmetric box, bound correction in an infinite box. Equivalences that are not

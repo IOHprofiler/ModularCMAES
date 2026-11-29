@@ -1,11 +1,10 @@
 # Matrix adaptations compared with the published algorithms
 
 All learning rates below are modcma's defaults (`es.p.weights`): c1 = 2/((d+1.3)² + µ_eff),
-cµ = min(1 − c1, 2(µ_eff − 2 + 1/µ_eff)/((d+2)² + µ_eff)), cc = (4 + µ_eff/d)/(d + 4 + 2µ_eff/d),
-cs = (µ_eff + 2)/(d + µ_eff + 5) and damps = 1 + 2 max(0, √((µ_eff − 1)/(d + 1)) − 1) + cs.
-c1, cc, cs and damps are those of Hansen (2016) in its 2023 revision (arXiv:1604.00772v2, Table 1,
-Eqs. (55)–(57)). cµ is not: the revision's Eq. (58) has 1/4 + µ_eff + 1/µ_eff − 2 in the numerator,
-as pycma (its `rankmu_offset`); modcma has no 1/4.
+cµ = min(1 − c1, 2(1/4 + µ_eff + 1/µ_eff − 2)/((d+2)² + µ_eff)), cc = (4 + µ_eff/d)/(d + 4 +
+2µ_eff/d), cs = (µ_eff + 2)/(d + µ_eff + 5) and damps = 1 + 2 max(0, √((µ_eff − 1)/(d + 1)) − 1) +
+cs: those of Hansen (2016) in its 2023 revision (arXiv:1604.00772v2, Table 1, Eqs. (55)–(58)). The
+1/4 in cµ is pycma's `rankmu_offset` too; before 2.0 modcma had no 1/4, as `cmaes` 0.13 (#205).
 
 ## COVARIANCE: CMA-ES
 

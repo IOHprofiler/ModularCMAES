@@ -116,9 +116,14 @@ sequenceDiagram
   its own.
 * **The batches of sequential selection**: a batch ends at the first individual after which the
   population can stop (`mutation::Strategy::first_stop`), so the population comes in several
-  batches. Mirrored pairs stay together: the partner of the last individual of a batch is sampled
-  with it and queued with the next batch (`partner_sampled`). When the population stops is decided
-  in `Strategy::evaluated`; the rule is on the page
+  batches. The earliest stop is after ⌊µ · `seq_cutoff_factor`⌋ evaluated individuals
+  (`least_evaluated` in `src/mutation.cpp`), with `PAIRWISE` rounded up to an even count (#197).
+  Mirrored pairs stay together: the partner of the last individual of a batch is sampled with it
+  and queued with the next batch (`partner_sampled`). A pair of the step-size adaptation
+  (`special_pair`: `TPA_INPLACE`'s test points, individuals 0 and 1) is never split:
+  `Strategy::first_stop` moves a batch end that falls between them after the second, and
+  `Strategy::evaluated` does not stop there. When the population stops is decided in
+  `Strategy::evaluated` (`SequentialSelection::break_conditions`); the rule is on the page
   [Selection and recombination](../guide/selection.md).
 * **The center of mass** ends every run (#111): queued at BEGIN, when the optimizer stops and when
   a restart is due.

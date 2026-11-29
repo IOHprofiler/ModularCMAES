@@ -95,6 +95,13 @@ struct Criteria
  * Met when the run has lasted max_iter generations, so a run takes at most max_iter generations:
  * Hansen (2009), "MaxIter ... is the maximal number of iterations in each run", and pycma's
  * maxiter (countiter >= maxiter, after each iteration). A run took max_iter + 2 (#139).
+ *
+ * The default, 100 + 50 (d + 3)^2 / sqrt(lambda) (on_reset), is the MaxIter of Hansen's
+ * BIPOP-CMA-ES code for BBOB-2009, published with Hansen (2009), Benchmarking a BI-Population
+ * CMA-ES on the BBOB-2009 Function Testbed (bipopcmaes.m, version 3.31.bbob, last changed in
+ * November 2011, line 185: defopts.MaxIter = '100 + 50 * (N+3)^2 / sqrt(popsize)'). pycma 4.6's
+ * maxiter is 100 + 150 (N + 3)^2 / sqrt(popsize) (options_parameters.py:93), three times the
+ * variable term (#205).
  */
 struct ExceededMaxIter : Criterion
 {
@@ -172,9 +179,17 @@ struct FlatFitness : Criterion
     void on_reset(const parameters::Parameters &p) override;
 };
 
+/**
+ * TolX (Hansen 2016, App. B.3): met when sigma sqrt(C_ii) and sigma |pc_i| are below tolerance
+ * sigma_start in every coordinate. "By default we set TolX to 10^-12 times the initial sigma"
+ * (Hansen, The CMA Evolution Strategy: A Tutorial, arXiv:1604.00772v2, App. B.3), as Hansen's
+ * BIPOP-CMA-ES code for BBOB-2009 (bipopcmaes.m, version 3.31.bbob, line 188:
+ * 1e-12*max(insigma)); pycma's tolx is 1e-11, absolute.
+ * The tolerance was 1e-11 (#205).
+ */
 struct TolX : Criterion
 {
-    static inline Float tolerance = 1e-11;
+    static inline Float tolerance = 1e-12;
     Vector tolx_vector;
     //! The step size at the start of the current run (sigma0, or the sigma of the restart)
     Float sigma_start = 1.0;

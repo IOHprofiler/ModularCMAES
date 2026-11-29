@@ -303,11 +303,13 @@ void define_parameters(nb::module_ &main)
                      bool_getter(&Modules::sequential_selection),
                      bool_setter(&Modules::sequential_selection),
                      "bool, default False: sequential selection (Brockhoff et al.).\n\n"
-                     "The evaluation of a generation stops at the first individual, from index "
-                     "mu on (0-based), that improves on the best of the previous generation; the "
-                     "rest of the generation is not evaluated. With PAIRWISE from index 2 mu on, "
-                     "and only after a complete pair. Not in the first generation of a run, "
-                     "which has no previous one. Settings turns it off for a (1+1)-ES.")
+                     "The evaluation of a generation stops at the first individual that "
+                     "improves on the best of the previous generation, once at least mu "
+                     "individuals are evaluated (the framework paper); the rest of the "
+                     "generation is not evaluated. With PAIRWISE only after a complete pair: at "
+                     "least mu individuals, rounded up to even. Not in the first generation of a "
+                     "run, which has no previous one. Before 2.0 at least mu + 1, and 2 mu + 2 "
+                     "with PAIRWISE (#197). Settings turns it off for a (1+1)-ES.")
         .def_prop_rw("threshold_convergence",
                      bool_getter(&Modules::threshold_convergence),
                      bool_setter(&Modules::threshold_convergence),
@@ -541,7 +543,9 @@ void define_parameters(nb::module_ &main)
                 "The smoothed rate of successful generations.\n\n"
                 "A generation is a success when its best individual is better than the best of "
                 "the run so far (with elitism, the parent); counted once per generation. "
-                "An exponential moving average with weight 1/12, starting at 2/11. Used by the "
+                "An exponential moving average with weight 1/12 (`Stats.cp` in C++), starting at "
+                "2/11: the constants of the (1+1)-CMA-ES (Igel, Suttorp & Hansen 2006, Table 1), "
+                "for every lambda. Used by the "
                 "success rule step-size adaptation (SR) and by the update of the evolution path "
                 "in the (1+1) configuration (lambda0 = 1).")
         .def_rw("last_update",
@@ -613,9 +617,10 @@ void define_parameters(nb::module_ &main)
         .def_rw("cmu",
                 &Weights::cmu,
                 "The learning rate of the rank-mu update of the matrix.\n\n"
-                "Default min(1 - c1, acov (mueff - 2 + 1 / mueff) / ((d + 2)^2 + acov mueff / "
-                "2)), as `cmaes` 0.13 (Hansen, arXiv:1604.00772v2, Table 1, Eq. (58), and pycma "
-                "add 1/4 to mueff - 2 + 1 / mueff); for SEPARABLE pycma's separable rate min(1 - "
+                "Default min(1 - c1, acov (1/4 + mueff + 1 / mueff - 2) / ((d + 2)^2 + acov "
+                "mueff / 2)) (Hansen, arXiv:1604.00772v2, Table 1, Eq. (58); pycma 4.6, whose "
+                "rankmu_offset is the 1/4). Before 2.0 the 1/4 was missing, as in `cmaes` 0.13 "
+                "(#205). For SEPARABLE pycma's separable rate min(1 - "
                 "c1, (0.25 + mueff + 1 / mueff - 2) / (d + 4 sqrt(d) + mueff / 2)) (cmu_sep of "
                 "CMA_diagonal, pycma 4.6.0), so that c1 + cmu <= 1; 2 / (d^2 + 6) for lambda0 = "
                 "1.")
@@ -931,7 +936,8 @@ void define_parameters(nb::module_ &main)
             "dim) / (dim + 4 + 2 mueff / dim) (see Weights.cc).\n"
             "cmu : float, optional\n"
             "    The learning rate of the rank-mu update, in [0, 1]. Default min(1 - c1, acov "
-            "(mueff - 2 + 1 / mueff) / ((dim + 2)^2 + acov mueff / 2)) (see Weights.cmu).\n"
+            "(1/4 + mueff + 1 / mueff - 2) / ((dim + 2)^2 + acov mueff / 2)) (see "
+            "Weights.cmu).\n"
             "c1 : float, optional\n"
             "    The learning rate of the rank-one update, in [0, 1]; with cmu, c1 + cmu <= 1. "
             "Default acov / ((dim + 1.3)^2 + mueff) (see Weights.c1).\n"

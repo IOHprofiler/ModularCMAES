@@ -268,6 +268,32 @@ class TestDefaultWeightsForMu(unittest.TestCase):
             np.testing.assert_allclose(w.positive, raw / raw.sum(), atol=1e-15)
 
 
+class TestDefaultCmu(unittest.TestCase):
+    """cmu = min(1 - c1, acov (1/4 + mueff + 1/mueff - 2) / ((d + 2)^2 + acov mueff / 2)): Hansen,
+    The CMA Evolution Strategy: A Tutorial, arXiv:1604.00772v2, Table 1, Eq. (58), and pycma's
+    rankmu_offset. The 1/4 was missing (#205)."""
+
+    #: (d, lambda): pycma 4.6.0's es.sp.cmu with {'popsize': lambda} (checked 2026-11-28)
+    PYCMA = {
+        (2, 6): 0.0855927794266643,
+        (3, 7): 0.0695884692329107,
+        (5, 8): 0.04785904960298242,
+        (10, 10): 0.02355177665041749,
+        (20, 12): 0.009216561776274352,
+        (5, 50): 0.38992029261765265,
+        (10, 100): 0.2954229629087601,
+    }
+
+    def test_tutorial_and_pycma(self):
+        for (d, lam), pycma_cmu in self.PYCMA.items():
+            with self.subTest(d=d, lam=lam):
+                w = modcma.ModularCMAES(modcma.settings_from_dict(d, lambda0=lam)).p.weights
+                m = w.mueff
+                cmu = min(1 - w.c1, 2 * (0.25 + m + 1 / m - 2) / ((d + 2) ** 2 + 2 * m / 2))
+                self.assertAlmostEqual(w.cmu, cmu, places=15)
+                self.assertAlmostEqual(w.cmu / pycma_cmu, 1.0, places=14)
+
+
 class TestSeparableRates(unittest.TestCase):
     """SEPARABLE's c1 and cmu: pycma 4.6.0's separable rates (CMA_diagonal; options_parameters.py
     988-994, 1073, 1100), the maintainer's decision on #73. They agree with pycma's c1_sep and

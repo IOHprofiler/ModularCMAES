@@ -94,8 +94,11 @@ void define_restart_criteria(nb::module_ &main)
                 "The most generations of one run, set at every reset to "
                 "100 + 50 (d + 3)^2 / sqrt(lambda) (rounded down; lambda of the run), or to the "
                 "smaller `Strategy.max_iter` of the restart strategy (BIPOP's small runs). "
-                "pycma's default maxiter, 100 + 150 (d + 3)^2 / sqrt(lambda), has three times "
-                "the variable term.");
+                "100 + 50 (d + 3)^2 / sqrt(lambda) is the MaxIter of Hansen's BIPOP-CMA-ES code "
+                "for BBOB-2009, published with Hansen (2009) (bipopcmaes.m, version 3.31.bbob of "
+                "November 2011, line 185: '100 + 50 * (N+3)^2 / sqrt(popsize)'). pycma's "
+                "default maxiter, "
+                "100 + 150 (d + 3)^2 / sqrt(lambda), has three times the variable term.");
 
     nb::class_<NoImprovement, Criterion>(
         m,
@@ -190,8 +193,11 @@ void define_restart_criteria(nb::module_ &main)
         "Met when the search distribution has become very small in every coordinate.\n\n"
         "Met when every entry of `tolx_vector` (sigma times the standard deviations sqrt(C_ii) "
         "and the absolute values of the evolution path p_c) is smaller than tolerance times the "
-        "step size at the start of the run (Hansen 2016, App. B.3, TolX: 1e-12 times the "
-        "initial sigma). pycma's tolx is the same test with an absolute tolerance, 1e-11.\n\n"
+        "step size at the start of the run (Hansen 2016, App. B.3: \"By default we set TolX "
+        "to 10^-12 times the initial sigma\"; also Hansen's BIPOP-CMA-ES code for BBOB-2009, "
+        "bipopcmaes.m, version 3.31.bbob). "
+        "pycma's tolx is the same test with an absolute tolerance, 1e-11. The tolerance was "
+        "1e-11 before 2.0 (#205).\n\n"
         "For every matrix adaptation: C_ii from `Adaptation.coordinate_wise_variances`, and "
         "p_c where the adaptation has one (COVARIANCE, COVARIANCE_NO_EIGV, SEPARABLE, "
         "CHOLESKY).")
@@ -204,7 +210,7 @@ void define_restart_criteria(nb::module_ &main)
                 &TolX::sigma_start,
                 "The step size at the start of the run, set at every reset; the threshold is "
                 "tolerance * sigma_start.")
-        .def_rw_static("tolerance", &TolX::tolerance, "The tolerance (default 1e-11).");
+        .def_rw_static("tolerance", &TolX::tolerance, "The tolerance (default 1e-12).");
 
     nb::class_<MaxDSigma, Criterion>(
         m,

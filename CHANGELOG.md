@@ -152,10 +152,10 @@ modcma is now the C++ implementation only. Upgrading from 1.x: see the
   `gradient_weights` and `gradient_shift` (internal).
 * `docs/performance.md`: benchmarks against pycma, `cmaes`, evosax and EvoTorch.
 * `tools/count_variants.py` counts the distinct variants from the code, and the guide documents
-  the counts (Modules, "How many variants"): 21,954,240 for the 14 modules of the framework paper
-  with today's options (3,136,320 for the 13 algorithmic modules, without bound correction),
-  708,676,416 for all 17 fields of `Modules` (with `TPA_INPLACE`, #173). The paper counted
-  14,859,936 (#130).
+  the counts (Modules, "How many variants"): 25,401,600 for the 14 modules of the framework paper
+  with today's options (3,628,800 for the 13 algorithmic modules, without bound correction),
+  825,961,248 for all 17 fields of `Modules` (with `TPA_INPLACE`, #173; sequential selection acts
+  with `PAIRWISE` since #197). The paper counted 14,859,936 (#130).
 
 ### Deprecated
 
@@ -172,6 +172,28 @@ modcma is now the C++ implementation only. Upgrading from 1.x: see the
 
 ### Changed
 
+* Default constants that differed from their sources (#205). Results change.
+  * `cmu` has the 1/4 of Hansen's tutorial (arXiv:1604.00772v2, Table 1, Eq. (58)), as pycma:
+    acov (1/4 + µ_eff + 1/µ_eff − 2)/((d + 2)² + acov µ_eff/2), capped at 1 − c1. It grows most at
+    small d and µ_eff: with the default λ by 48 % at d = 2, 25 % at d = 5, 12 % at d = 20. Results
+    change for almost every configuration with λ > 1 (not `SEPARABLE`, which had the 1/4).
+  * `restart.TolX.tolerance` is 1e-12 (times the run's σ₀), as the tutorial (App. B.3) and
+    Hansen's BIPOP-CMA-ES code for BBOB-2009; it was 1e-11.
+  * `SR` keeps c_p = 1/12, the (1+1)-CMA-ES's rate (Igel, Suttorp & Hansen 2006), for every λ,
+    with one success per generation; the docs now say so and name the (1+λ) rule of Igel, Hansen
+    & Roth (2007), which it does not implement (an option for 2.x, #218). No change of results.
+  * `mutation.TPA.b_tpa` is added to r when the point behind is better, as β in Hansen (2008,
+    Eq. (10)); it was added when the point ahead is. No effect at the default 0.
+  * `ExceededMaxIter`'s default, 100 + 50(d + 3)²/√λ, stays; its source is the MaxIter of
+    Hansen's BIPOP-CMA-ES code for BBOB-2009 (`bipopcmaes.m`, version 3.31.bbob, docstrings).
+* Sequential selection stops a generation once at least µ points are evaluated (⌊µ ·
+  `seq_cutoff_factor`⌋) and one improves on the best of the previous generation, as the framework
+  paper says; with `PAIRWISE` after complete pairs, µ rounded up to even (#197). It needed µ + 1
+  points, and with `PAIRWISE` the factor was at least 2, so 2µ + 2: with the default µ = λ/2 it
+  never stopped a generation early. With µ = 1 a generation can stop after its first point;
+  `TPA_INPLACE` then completes its test pair first, and `FlatFitness` counts a population of one
+  as not flat. `mutation.SequentialSelection` (internal) no longer uses its `mirror` argument.
+  Results change for configurations with sequential selection.
 * Internals: the argument of `Weights(settings, expected_length_z)` is named `settings`; during
   the 2.0 work it was `Settings` (#193). The repr of a matrix adaptation names the class of the
   object (`CholeskyAdaptation`, `SelfAdaptation`, `NaturalGradientAdaptation` and
@@ -370,6 +392,12 @@ modcma is now the C++ implementation only. Upgrading from 1.x: see the
 Checked against the original sources (Hansen's tutorial, pycma, the papers of each module); most
 change results, compared on BBOB before and after (`tests/statistical.py`):
 
+* `RESAMPLE` recomputed y and z of a point outside the box from x, by inversion, although it does
+  not move the point. A point that it keeps after 5 d rejected tries then differed from the sampled
+  one by rounding, and was no longer the exact mirror of its partner (a mirrored pair,
+  `TPA_INPLACE`'s test pair). y and z now stay the sampled ones (#209); only a fixed coordinate
+  (lb_i == ub_i), which `RESAMPLE` sets to lb_i (#201), moves the point and recomputes them.
+  Results change only for runs in which `RESAMPLE` gives up, at the rounding level at first.
 * The covariance update had the h_sigma correction with the wrong sign (Hansen 2016, pycma).
 * With a lazy eigendecomposition (large d), the covariance matrix itself was only updated every few
   generations, losing the updates in between; now every generation, as pycma.

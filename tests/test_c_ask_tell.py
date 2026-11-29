@@ -129,13 +129,14 @@ class TestBatches(unittest.TestCase):
         self.assertEqual(cma.ask().shape, (9, 4))
 
     def test_sequential_selection_pairwise(self):
-        # cut-off 2 mu = 4, the first possible stop after a pair: individuals 0..5, then pairs
+        # At least mu = 2 points, a complete pair: the first possible stop is after individuals
+        # 0 and 1, then after each pair (#197: it was 2 mu + 2 = 6)
         cma = make(modules={"mirrored": "PAIRWISE", "sequential_selection": True}, mu0=2, lambda0=10)
         stopped_early = False
         for _ in range(60):
             sizes = []
             ask_tell_generation(cma, sphere, sizes)
-            self.assertEqual(sizes[0], 6)
+            self.assertEqual(sizes[0], 2)
             self.assertTrue(all(k == 2 for k in sizes[1:]), sizes)
             self.assertEqual(cma.p.pop.n % 2, 0)
             stopped_early |= cma.p.pop.n < 10

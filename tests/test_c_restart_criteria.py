@@ -98,6 +98,11 @@ class TestCriteriaPerAdaptation(unittest.TestCase):
 
 
 class TestTolX(unittest.TestCase):
+    def test_default_is_1e_12(self):
+        # "By default we set TolX to 10^-12 times the initial sigma" (Hansen 2016, App. B.3); it
+        # was 1e-11 (#205)
+        self.assertEqual(c_maes.restart.TolX.tolerance, 1e-12)
+
     def test_every_adaptation(self):
         for name in TYPES:
             with self.subTest(name):

@@ -76,13 +76,30 @@ its mean did not move (#179).
 
 ## Sequential selection
 
-A generation stops at the first point that is better than the best of the previous generation
-(Brockhoff et al. 2010; the framework paper), but only after more than µ points: the point that
-stops it has the index i ≥ µ (0-based; `seq_cutoff_factor` = 1), so a generation has at least µ + 1
-points (the framework paper says at least µ, #197). With pairwise selection the factor is at least 2
-and the stop falls after a complete pair: with the default µ = λ/2 a generation is never stopped
-early ([compatibility](../guide/compatibility.md)). The first generation of a run has no previous
-generation and is evaluated completely.
+A generation stops at the first point that is better than the best of the previous generation,
+once at least µ points are evaluated (⌊µ · `seq_cutoff_factor`⌋, factor 1 by default): the
+framework paper (main.tex:297) ends the loop "as soon at least µ solutions have been evaluated and
+an improvement over the previous generation has been observed". Brockhoff et al. (2010, Sec. 2 and
+Fig. 1) conclude the iteration of the (1, λ)-ES "immediately if one offspring is better than its
+parent", which can be the first offspring; they keep µ = 1 with sequential selection. With
+pairwise selection the stop falls after a complete pair, so the count is rounded up to even: µ
+points if µ is even, µ + 1 if it is odd. The first generation of a run has no previous generation
+and is evaluated completely.
+
+Until #197 a generation had at least µ + 1 points (the stopping point had the index i ≥ µ, as in
+1.x), and with pairwise selection the factor was at least 2, so at least 2µ + 2: with the default
+µ = λ/2 such a generation was never stopped early. With µ = 1 a generation can now stop after its
+first point. Two modules need a second point: `TPA_INPLACE` (its test pair is completed first, see
+[compatibility](../guide/compatibility.md)) and `FlatFitness` (a generation of one point is not
+flat). With `UTILITY` weights the one utility of a population of one is 0, so such a generation
+leaves the mean where it is.
+
+A generation that stops after exactly µ points selects all of them. With `PAIRWISE` only µ/2 of
+them are winners, so the recombination includes losers of their pairs with positive weights
+(before #197 the µ selected points were always winners; #219). `SA` loses its signal in such a
+generation: σ is multiplied by the weighted over the plain geometric mean of the same step sizes,
+and sequential selection with `SA` solves far fewer runs
+([combinations to avoid](../guide/compatibility.md#combinations-to-avoid)).
 
 Before 2.0 the reference was the best of all runs, so after a restart the rule hardly
 triggered.
@@ -257,12 +274,12 @@ in parentheses.
 
 | modcma | pycma | difference |
 |---|---|---|
-| `ExceededMaxIter` (100 + 50(d + 3)²/√λ generations) | `maxiter` 100 + 150(d + 3)²/√λ | a third of pycma's, as Hansen (2009); with the λ of the run, as Hansen (2009), where pycma's `fmin` keeps the value of the first run (it evaluates its options once). A run takes at most `max_iter` generations, as pycma (`countiter >= maxiter`); before 2.0, `max_iter` + 2 (#139) |
+| `ExceededMaxIter` (100 + 50(d + 3)²/√λ generations) | `maxiter` 100 + 150(d + 3)²/√λ | a third of pycma's variable term: the `MaxIter` of Hansen's BIPOP-CMA-ES code for BBOB-2009, published with Hansen (2009) (`bipopcmaes.m`, version 3.31.bbob of November 2011); with the λ of the run, as Hansen (2009), where pycma's `fmin` keeps the value of the first run (it evaluates its options once). A run takes at most `max_iter` generations, as pycma (`countiter >= maxiter`); before 2.0, `max_iter` + 2 (#139) |
 | `NoImprovement` (range of the generations' best over 10 + ⌈30d/λ⌉ generations ≤ 1e-20) | `tolfunhist` 1e-12 | tolerance; modcma has no `tolfun` (current and recent values, 1e-11; planned, #87) |
 | `MaxSigma` (σ max(D) grew by more than 1e4 in the run) | `tolfacupx` (σ√Cᵢᵢ > 1e3 σ₀) | Hansen (2016)'s TolXUp: the largest axis instead of each coordinate; before 2.0, σ > 1e4 |
 | `MinSigma` (σ < 1e-20) | none | |
 | `MaxDSigma` / `MinDSigma` (σ/σ₀ > 1e20 max(D), < 1e-20 min(D)) | `tolupsigma` 1e20 | `MinDSigma` is modcma's. σ₀ is the run's, as pycma's `es.sigma0` and Hansen (2009)'s TolUpSigma; before 2.0, `Settings.sigma0` in every run (#139) |
-| `TolX` (σ√Cᵢᵢ and σ\|p_c,ᵢ\| < 1e-11 σ₀) | `tolx` 1e-11 | relative to the run's σ₀, as Hansen (2016) |
+| `TolX` (σ√Cᵢᵢ and σ\|p_c,ᵢ\| < 1e-12 σ₀) | `tolx` 1e-11 | 1e-12 relative to the run's σ₀, as Hansen (2016, App. B.3) and Hansen's BIPOP-CMA-ES code for BBOB-2009; before 2.0, 1e-11 σ₀ (#205) |
 | `ConditionC` (cond(C) > 1e14) | `tolconditioncov` 1e14 | the same |
 | `NoEffectAxis`, `NoEffectCoord` | `noeffectaxis`, `noeffectcoord` | the same: m + 0.1σDᵢbᵢ == m, mᵢ + 0.2σ√Cᵢᵢ == mᵢ in floating point (before 2.0: the step below 10 ε) |
 | `FlatFitness` | `tolflatfitness` | different quantile |

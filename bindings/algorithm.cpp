@@ -1626,7 +1626,10 @@ void define_bounds(nb::module_ &main)
              "Counts it in `n_out_of_bounds` when it is outside the bounds and, unless the "
              "method is NONE, applies `correct_x`; X, X_transformed, Y and Z of the individual "
              "are then updated, y = (x - m) / s with the individual's step sizes s and "
-             "z = A^-1 y.\n\n"
+             "z = A^-1 y. NONE leaves the individual as it is. RESAMPLE (which samples the "
+             "individual again instead) moves only a coordinate of width 0 outside the box, to "
+             "lb_i (#201), and otherwise also leaves the individual as it is, with its sampled "
+             "Y and Z; before 2.0 it recomputed them, which changed them by rounding (#209).\n\n"
              "Parameters\n"
              "----------\n"
              "index : int\n"
@@ -1888,10 +1891,14 @@ void define_mutation(nb::module_ &main)
         "generation (`Modules.sequential_selection`).\n\n"
         "The population is cut after individual i (0-based) when its objective value is better "
         "than the best of the previous generation (in the first generation of a run, never) "
-        "and i >= floor(mu * seq_cutoff_factor); with pairwise selection the "
-        "factor is at least 2 and the cut falls after a complete pair. The updates use the "
+        "and at least floor(mu * seq_cutoff_factor) individuals are evaluated (i + 1 >= that "
+        "count, so at least mu with the default factor 1); with pairwise selection the cut "
+        "falls after a complete pair, so the count is rounded up to even. The updates use the "
         "evaluated individuals. Saves evaluations on functions where improvements are easy to "
-        "find. Brockhoff et al. (2010).\n\n"
+        "find. Brockhoff et al. (2010) stop the (1, lambda)-ES at the first offspring better "
+        "than the parent; the framework paper (de Nobel et al.) after at least mu individuals. "
+        "Before 2.0 the cut needed i >= floor(mu * seq_cutoff_factor), one individual more, "
+        "and with pairwise selection a factor of at least 2 (#197).\n\n"
         "Create it as SequentialSelection(mirror, *, seq_cutoff_factor=1.0), with mirror the "
         "`Modules.mirrored` option; the optimizer creates it with the defaults. "
         "`NoSequentialSelection` (the module off) takes the same arguments. The factor is "
@@ -1905,12 +1912,10 @@ void define_mutation(nb::module_ &main)
              "Parameters\n"
              "----------\n"
              "mirror : options.Mirror\n"
-             "    The mirrored sampling option; with `Mirror.PAIRWISE` the cutoff factor is at "
-             "least 2.\n"
+             "    The mirrored sampling option (not used: `break_conditions` takes it).\n"
              "seq_cutoff_factor : float\n"
-             "    The population can stop after individual i >= floor(mu * seq_cutoff_factor) "
-             "(0-based), so at least floor(mu * seq_cutoff_factor) + 1 individuals are "
-             "evaluated (default 1); finite and at least 1, ValueError otherwise.")
+             "    The population can stop once floor(mu * seq_cutoff_factor) individuals are "
+             "evaluated (default 1: mu); finite and at least 1, ValueError otherwise.")
         .def(
             "__init__",
             [](SequentialSelection *self, parameters::Mirror mirror, Float seq_cuttoff_factor) {
@@ -1945,8 +1950,8 @@ void define_mutation(nb::module_ &main)
              "Returns\n"
              "-------\n"
              "bool\n"
-             "    True when f < fopt, i >= mu * seq_cutoff_factor and, with pairwise "
-             "selection, i is odd.");
+             "    True when f < fopt, i + 1 >= floor(mu * seq_cutoff_factor) and, with "
+             "pairwise selection, i is odd (a complete pair).");
 
     nb::class_<NoSequentialSelection, SequentialSelection>(
         m,
@@ -2123,7 +2128,7 @@ void define_mutation(nb::module_ &main)
         "m - 0.5 sigma_old dm are evaluated: half the last step of the mean, sigma_old dm, "
         "with the step size that sampled it (Hansen, CMA-ES with Two-Point Step-Size "
         "Adaptation, 2008, Eqs. (8), (9), alpha = 0.5). s = (1 - cs) s + cs r, with r = "
-        "-a_tpa when the point behind is better, a_tpa + b_tpa when the point ahead is better "
+        "-a_tpa + b_tpa when the point behind is better, a_tpa when the point ahead is better "
         "and 0 for a tie (as after a restart, when dm = 0), and sigma *= exp(s), with cs = 0.3 "
         "by default (Hansen 2008, Eqs. (10) to (13); `damps` is not used). Costs two "
         "evaluations per generation. A tie gives r = 0, as the sign of the rank difference in "
@@ -2136,11 +2141,11 @@ void define_mutation(nb::module_ &main)
         "moves each point on its own); `BoundCorrection.correct_point` corrects them only "
         "when m itself is outside the box.\n\n"
         "With elitism (#179): after a generation whose (mu + lambda) selection kept every "
-        "parent (none of the mu selected points is an offspring), r = -a_tpa and the two points "
-        "are not evaluated: the mean did not move, so both would be m up to rounding, and "
-        "their comparison by rounding made sigma diverge. The test of the mean shift of "
-        "generation t is made in generation t + 1, and so is this failure. The budget still "
-        "reserves the two points in that generation. No TPA source covers elitism: Hansen "
+        "parent (none of the mu selected points is an offspring), r = -a_tpa + b_tpa and the "
+        "two points are not evaluated: the mean did not move, so both would be m up to "
+        "rounding, and their comparison by rounding made sigma diverge. The test of the mean "
+        "shift of generation t is made in generation t + 1, and so is this failure. The budget "
+        "still reserves the two points in that generation. No TPA source covers elitism: Hansen "
         "(2008) and Hansen, Atamna & Auger (2014, Algorithm 3) define TPA for comma "
         "selection, and pycma's CMA_elitist adds only the best solution so far, so the mean "
         "always moves. The rule follows the success rules of elitist ESs (Rechenberg's 1/5th "
@@ -2149,13 +2154,13 @@ void define_mutation(nb::module_ &main)
         .def_rw("a_tpa", &TPA::a_tpa, "The magnitude of r (default 0.5).")
         .def_rw("b_tpa",
                 &TPA::b_tpa,
-                "The offset added to r when the forward point is better (default 0). Hansen "
-                "(2008, Eq. (10)) adds his beta to the other case, r = -a_tpa + beta; with the "
-                "default 0 the two agree.")
+                "The offset added to r when the point behind is better, r = -a_tpa + b_tpa "
+                "(default 0): beta of Hansen (2008, Eqs. (10), (13)). Before 2.0 it was added "
+                "to the other case, a_tpa + b_tpa (#205); with the default 0 the two agree.")
         .def_rw("rank_tpa",
                 &TPA::rank_tpa,
-                "The last r: -a_tpa, a_tpa + b_tpa or 0 (default 0); -a_tpa also after a "
-                "generation whose elitist selection kept every parent.")
+                "The last r: -a_tpa + b_tpa, a_tpa or 0 (default 0); -a_tpa + b_tpa also after "
+                "a generation whose elitist selection kept every parent.")
         .def_rw("sigma_old",
                 &TPA::sigma_old,
                 "The step size that sampled the last generation, before the update changed "
@@ -2251,8 +2256,13 @@ void define_mutation(nb::module_ &main)
         "sigma *= exp((p_s - p_t) / (damps (1 - p_t))), with p_s the rate of successes, "
         "smoothed with weight 1/12 (`es.p.stats.success_ratio`): a generation is a success "
         "when its best individual is better than the best of the run so far (with elitism, the "
-        "parent). The target p_t = 2/11 and damps = 1 + d / 2 by default. Igel et al. "
-        "(2006).\n\n"
+        "parent). The target p_t = 2/11 and damps = 1 + d / 2 by default. These are the "
+        "constants of the (1+1)-CMA-ES (Igel, Suttorp & Hansen 2006, Algorithm 1 and Table 1: "
+        "c_p = 1/12), for every lambda, with one success per generation. The (1+lambda)-CMA-ES "
+        "of Igel, Hansen & Roth (2007) smooths the share of successful offspring, "
+        "lambda_succ / lambda, with c_p = p_t lambda / (2 + p_t lambda), p_t = 1 / (5 + "
+        "sqrt(lambda) / 2) and damps = 1 + d / (2 lambda); modcma does not implement it "
+        "(#205; an option for 2.x, #218).\n\n"
         "The rule is designed for elitist selection, where the parent is the best point so "
         "far. Without elitism, the best of the run takes the parent's role: comparing with the "
         "previous generation's best instead would count a success about every other "

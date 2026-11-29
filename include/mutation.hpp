@@ -57,11 +57,12 @@ class SequentialSelection
   public:
     //! seq_cutoff_factor: finite and at least 1, std::invalid_argument otherwise (also for
     //! NoSequentialSelection, which does not use it). A smaller one could stop a population after
-    //! mu or fewer individuals, and the updates would read columns that this generation did not
-    //! evaluate; NaN and inf have no cutoff.
-    SequentialSelection(const parameters::Mirror &m, const Float seq_cutoff_factor = 1.0) :
-        seq_cutoff_factor(m == parameters::Mirror::PAIRWISE ? std::max(Float{2.}, seq_cutoff_factor)
-                                                            : seq_cutoff_factor)
+    //! fewer than mu individuals, and the updates would read columns that this generation did not
+    //! evaluate; NaN and inf have no cutoff. The mirroring option is not used: PAIRWISE only rounds
+    //! the count up to complete pairs (break_conditions). It doubled the factor (at least 2) until
+    //! #197.
+    SequentialSelection(const parameters::Mirror & /*m*/, const Float seq_cutoff_factor = 1.0) :
+        seq_cutoff_factor(seq_cutoff_factor)
     {
         if (!(std::isfinite(seq_cutoff_factor) && seq_cutoff_factor >= 1.0))
             throw std::invalid_argument("seq_cutoff_factor must be finite and at least 1, got " +
@@ -69,6 +70,13 @@ class SequentialSelection
     }
     virtual ~SequentialSelection() = default;
 
+    /**
+     * Whether the population stops after individual i (0-based), whose value is f: f < fopt (the
+     * best of the previous generation) once at least floor(mu * seq_cutoff_factor) individuals are
+     * evaluated (i + 1 >= that count), with PAIRWISE only after a complete pair (i odd). So a
+     * population has at least mu individuals with the default factor 1, and with PAIRWISE mu
+     * rounded up to an even count (#197).
+     */
     virtual bool break_conditions(const size_t i,
                                   const Float f,
                                   Float fopt,
@@ -308,7 +316,7 @@ struct TPA : Strategy
                const parameters::Stats &stats) override;
 
   protected:
-    //! r = -a_tpa after a generation whose elitist selection kept every parent (#179)
+    //! r = -a_tpa + b_tpa after a generation whose elitist selection kept every parent (#179)
     void on_population_begin(parameters::Parameters &p) override;
 };
 

@@ -10,8 +10,8 @@ Float ThresholdConvergence::threshold(const Float expected_length,
                                       const size_t budget,
                                       const size_t evaluations) const
 {
-    // evaluations can exceed the budget in ask-tell: the remaining share is then 0 (size_t
-    // would wrap around)
+    // evaluations can exceed the budget when the budget is lowered during a run (since #204 a run
+    // stops at its budget otherwise): the remaining share is then 0 (size_t would wrap around)
     const Float remaining =
         evaluations < budget
             ? static_cast<Float>(budget - evaluations) / static_cast<Float>(budget)
@@ -34,23 +34,40 @@ void ThresholdConvergence::apply(Eigen::Ref<Vector> z, Eigen::Ref<Vector> y, con
     }
 }
 
+/**
+ * The least number of evaluated individuals after which sequential selection can stop a
+ * population: floor(mu * seq_cutoff_factor), at least 1. The framework paper (de Nobel et al.,
+ * main.tex:297) ends a generation "as soon at least mu solutions have been evaluated and an
+ * improvement over the previous generation has been observed". Brockhoff et al. (2010, Mirrored
+ * Sampling and Sequential Selection for Evolution Strategies, PPSN XI, Sec. 2 and Fig. 1) conclude
+ * the iteration of the (1, lambda)-ES "immediately if one offspring is better than its parent",
+ * which can be the first one; they keep mu = 1 with sequential selection. It was one more,
+ * i >= mu (0-based), from 1.x on (#197).
+ */
+static size_t least_evaluated(const size_t mu, const Float seq_cutoff_factor)
+{
+    return std::max<size_t>(1, static_cast<size_t>(static_cast<Float>(mu) * seq_cutoff_factor));
+}
+
 bool SequentialSelection::break_conditions(const size_t i,
                                            const Float f,
                                            Float fopt,
                                            const parameters::Mirror &m,
                                            const size_t mu)
 {
-    const size_t seq_cutoff = static_cast<size_t>(mu * seq_cutoff_factor);
-    // With pairwise mirroring only stop after a complete pair (i odd: individuals 0..i are pairs)
-    return (f < fopt) and (i >= seq_cutoff) and (m != parameters::Mirror::PAIRWISE or i % 2 == 1);
+    // With pairwise mirroring only stop after a complete pair (i odd: individuals 0..i are pairs):
+    // the count is rounded up to even, mu or mu + 1. The factor was at least 2 with PAIRWISE, so a
+    // population had at least 2 mu + 2 individuals, and with the default mu = lambda / 2 none
+    // stopped early (#197)
+    return (f < fopt) and (i + 1 >= least_evaluated(mu, seq_cutoff_factor)) and
+           (m != parameters::Mirror::PAIRWISE or i % 2 == 1);
 }
 
 size_t SequentialSelection::first_stop(const size_t i,
                                        const parameters::Mirror &m,
                                        const size_t mu) const
 {
-    const size_t seq_cutoff = static_cast<size_t>(mu * seq_cutoff_factor);
-    const size_t first = std::max(i, seq_cutoff);
+    const size_t first = std::max(i, least_evaluated(mu, seq_cutoff_factor) - 1);
     return (m == parameters::Mirror::PAIRWISE && first % 2 == 0) ? first + 1 : first;
 }
 
@@ -232,7 +249,10 @@ bool Strategy::rejected(const Eigen::Index i,
 
 size_t Strategy::first_stop(const size_t i, const parameters::Parameters &p) const
 {
-    return sq->first_stop(i, p.settings.modules.mirrored, p.mu);
+    // Not within a pair of the step-size adaptation (TPA_INPLACE's test points, individuals 0 and
+    // 1): with mu = 1 sequential selection could stop after individual 0 (#197)
+    const size_t stop = sq->first_stop(i, p.settings.modules.mirrored, p.mu);
+    return stop < p.pop.n && special_pair(static_cast<Eigen::Index>(stop)) ? stop + 1 : stop;
 }
 
 bool Strategy::evaluated(const Eigen::Index i, const Float f, parameters::Parameters &p)
@@ -242,7 +262,10 @@ bool Strategy::evaluated(const Eigen::Index i, const Float f, parameters::Parame
     // generation (old_pop is sorted); in the first generation of a run there is none (-inf)
     const Float reference = p.old_pop.n_finite() != 0 ? p.old_pop.f(0)
                                                         : -std::numeric_limits<Float>::infinity();
-    if (sq->break_conditions(i, p.pop.f(i), reference, p.settings.modules.mirrored, p.mu))
+    // Never between the two points of a pair of the step-size adaptation (TPA_INPLACE's test
+    // points): its update needs both (first_stop)
+    if (!special_pair(i) &&
+        sq->break_conditions(i, p.pop.f(i), reference, p.settings.modules.mirrored, p.mu))
     {
         // Sequential selection: the population is individuals 0..i. The columns after i keep
         // their (stale) contents but are no longer part of it; the weights of the updates are
@@ -295,8 +318,9 @@ symmetric_fraction(const Vector &m, const Vector &step, const Vector &lb, const 
  * generation stats.t - 1, the parents before it. False without elitism and in the first generation
  * of a run.
  *
- * Such a generation counts as a failure for both forms of TPA: TPA takes r = -a_tpa, TPA_INPLACE
- * z = -1, the largest decrease each makes in one generation. The selection preferred the parents,
+ * Such a generation counts as a failure for both forms of TPA: TPA takes r = -a_tpa + b_tpa (its
+ * decrease, Hansen 2008, Eq. (10)), TPA_INPLACE z = -1, the largest decrease each makes in one
+ * generation. The selection preferred the parents,
  * whose mean is the current one, to the step of every offspring, and the mean did not move (up to
  * rounding). A test along the mean shift then has nothing to test: TPA's two points both lay at m
  * up to the last bits, and their comparison by rounding made sigma grow until it diverged (to
@@ -332,9 +356,10 @@ size_t TPA::n_extra_points_due(const parameters::Parameters &p) const
 
 void TPA::on_population_begin(parameters::Parameters &p)
 {
-    // The points are not evaluated (n_extra_points_due), and r is a failure (#179)
+    // The points are not evaluated (n_extra_points_due), and r is a failure (#179): the decrease of
+    // Hansen (2008, Eq. (10)), with b_tpa (#205)
     if (kept_every_parent(p))
-        rank_tpa = -a_tpa;
+        rank_tpa = -a_tpa + b_tpa;
 }
 
 void TPA::extra_points(Eigen::Ref<Matrix> out, const parameters::Parameters &p) const
@@ -374,11 +399,14 @@ void TPA::tell_extra_points(Eigen::Ref<const Vector> f,
     p.stats.update_best(X.col(0), f_pos, p.settings.in_domain(X.col(0)));
     p.stats.update_best(X.col(1), f_neg, p.settings.in_domain(X.col(1)));
     // A tie (as after a restart, when dm = 0 and both points are the mean) is no signal: 0, as the
-    // sign of the rank difference in pycma's TPA; it counted as a success (sigma grew by 16 %)
-    // NaN is worse than every number (utils::better, #208): with <, a NaN point made a tie
+    // sign of the rank difference in pycma's TPA; it counted as a success (sigma grew by 16 %).
+    // NaN is worse than every number (utils::better, #208): with <, a NaN point made a tie.
+    // b_tpa goes to the decrease: alpha_act = -alpha' + beta when f- is better than f+, alpha'
+    // otherwise (Hansen 2008, arXiv:0805.0231, Eq. (10); beta = 0 by default, Eq. (13)). It was
+    // added to the increase (#205)
     this->rank_tpa = utils::better(f_neg, f_pos)
-                         ? -a_tpa
-                         : (utils::better(f_pos, f_neg) ? a_tpa + b_tpa : Float(0.0));
+                         ? -a_tpa + b_tpa
+                         : (utils::better(f_pos, f_neg) ? a_tpa : Float(0.0));
 }
 
 void TPA::adapt(const parameters::Weights &w,

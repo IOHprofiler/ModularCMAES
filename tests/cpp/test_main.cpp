@@ -254,7 +254,7 @@ static void test_evaluation_queue()
     f(first) = 0.5; // the point ahead is better: TPA's signal is a success
     CHECK(!es.tell(f));
     const auto tpa = std::dynamic_pointer_cast<mutation::TPA>(es.p->mutation);
-    CHECK(tpa && tpa->rank_tpa == tpa->a_tpa + tpa->b_tpa);
+    CHECK(tpa && tpa->rank_tpa == tpa->a_tpa);
     CHECK(es.p->stats.evaluations == static_cast<size_t>(first) + 2);
 
     // The population was not stopped (the first generation has no reference): the rest of it,

@@ -460,18 +460,25 @@ class TestBBOB(unittest.TestCase):
         return es.p.stats.global_best.e
 
     def test_exact_gradient_helps_random_costs_little(self):
-        # The medians of 7 runs, f2 and f10 at d = 10, f12 at d = 20 (where its runs vary less
-        # than at d = 10); the pull request has d = 10, 40 and 100 with 10 to 15 runs. Measured on
-        # macOS: exact / none 0.87, 0.87, 0.64; random / none 1.02, 1.04, 1.02. A bad gradient
-        # costs about one sample per generation (1 / lambda, 10 % at d = 10).
-        for fid, d in ((2, 10), (10, 10), (12, 20)):
+        # The medians of 7 runs, f2 and f10 at d = 10, and of 15 runs, f12 at d = 20 (where its
+        # runs vary less than at d = 10); the pull request has d = 10, 40 and 100 with 10 to 15
+        # runs. A bad gradient costs about one sample per generation (1 / lambda, 10 % at d = 10).
+        # Measured on macOS with the cmu of #205: exact / none 0.92, 0.92, 0.64; random / none
+        # 1.07, 1.08, 1.13 (before #205: 0.87, 0.87, 0.64 and 1.02, 1.04, 1.02 with 7 runs; 1.10
+        # on f12 with 15). On f12 the runs take 9 000 to 47 000 evaluations, so the ratio of two
+        # medians depends on the seeds and the platform: on Windows (CI of #213) 1.50 with 7 runs
+        # and 1.33 with 15; on macOS 1.25 with 30 runs, 1.05 with 150 (master: 1.02). Resampled
+        # from those 150 runs (review of #213), the ratio of 15-run medians exceeds 1.5 with
+        # probability 0.3 to 0.5 %, and the ratio of 7-run medians exceeded 1.15 with probability
+        # 22 to 27 % even on master. So f12 has 15 runs and a bound of 1.5
+        for fid, d, runs, bound in ((2, 10, 7, 1.15), (10, 10, 7, 1.15), (12, 20, 15, 1.5)):
             with self.subTest(fid=fid, d=d):
                 median = {
-                    variant: np.median([self.evaluations(fid, d, variant, s) for s in range(7)])
+                    variant: np.median([self.evaluations(fid, d, variant, s) for s in range(runs)])
                     for variant in ("none", "exact", "random")
                 }
                 self.assertLess(median["exact"], 0.95 * median["none"])
-                self.assertLess(median["random"], 1.15 * median["none"])
+                self.assertLess(median["random"], bound * median["none"])
 
 
 if __name__ == "__main__":
