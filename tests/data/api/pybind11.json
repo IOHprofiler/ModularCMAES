@@ -201,23 +201,6 @@
     "kind": "property",
     "readonly": false
    },
-   "resize_population": {
-    "kind": "function",
-    "overloads": [
-     [
-      [
-       "new_mu",
-       null,
-       ""
-      ],
-      [
-       "new_lambda",
-       null,
-       ""
-      ]
-     ]
-    ]
-   },
    "restart_strategy": {
     "kind": "property",
     "readonly": false
@@ -337,10 +320,6 @@
       ]
      ]
     ]
-   },
-   "capacity": {
-    "kind": "property",
-    "readonly": true
    },
    "d": {
     "kind": "property",
@@ -617,34 +596,6 @@
    }
   }
  },
- "cmaescpp.center.MaximinTaboo": {
-  "bases": [
-   "Placement"
-  ],
-  "kind": "class",
-  "members": {
-   "__init__": {
-    "kind": "function",
-    "overloads": [
-     []
-    ]
-   }
-  }
- },
- "cmaescpp.center.NoveltyWeighted": {
-  "bases": [
-   "Placement"
-  ],
-  "kind": "class",
-  "members": {
-   "__init__": {
-    "kind": "function",
-    "overloads": [
-     []
-    ]
-   }
-  }
- },
  "cmaescpp.center.Placement": {
   "bases": [
    "pybind11_object"
@@ -792,7 +743,7 @@
       ],
       [
        "modules",
-       "<Moduleselitist:falseactive:falseorthogonal:falsesequential_selection:falsethreshold_convergence:falsesample_sigma:falserepelling_type:NONErepelling_metric:EUCLIDEANweights:DEFAULTsampler:UNIFORMmirrored:NONEssa:CSAbound_correction:NONErestart_strategy:NONEmatrix_adaptation:COVARIANCEcenter_placement:X0sample_transformation:GAUSSIAN>",
+       "<Moduleselitist:falseactive:falseorthogonal:falsesequential_selection:falsethreshold_convergence:falsesample_sigma:falseweights:DEFAULTsampler:UNIFORMmirrored:NONEssa:CSAbound_correction:NONErestart_strategy:NONEmatrix_adaptation:COVARIANCE>",
        ""
       ]
      ]
@@ -954,7 +905,7 @@
       ],
       [
        "modules",
-       "<Moduleselitist:falseactive:falseorthogonal:falsesequential_selection:falsethreshold_convergence:falsesample_sigma:falserepelling_type:NONErepelling_metric:EUCLIDEANweights:DEFAULTsampler:UNIFORMmirrored:NONEssa:CSAbound_correction:NONErestart_strategy:NONEmatrix_adaptation:COVARIANCEcenter_placement:X0sample_transformation:GAUSSIAN>",
+       "<Moduleselitist:falseactive:falseorthogonal:falsesequential_selection:falsethreshold_convergence:falsesample_sigma:falseweights:DEFAULTsampler:UNIFORMmirrored:NONEssa:CSAbound_correction:NONErestart_strategy:NONEmatrix_adaptation:COVARIANCE>",
        ""
       ]
      ]
@@ -1726,6 +1677,11 @@
        ""
       ],
       [
+       "mu",
+       null,
+       ""
+      ],
+      [
        "seq_cuttoff_factor",
        "1.0",
        ""
@@ -1811,6 +1767,11 @@
        ""
       ],
       [
+       "mu",
+       null,
+       ""
+      ],
+      [
        "seq_cuttoff_factor",
        "1.0",
        ""
@@ -1839,11 +1800,6 @@
       ],
       [
        "mirror",
-       null,
-       ""
-      ],
-      [
-       "mu",
        null,
        ""
       ]
@@ -2105,9 +2061,7 @@
    "X0",
    "ZERO",
    "UNIFORM",
-   "CENTER",
-   "NOVELTY_WEIGHTED",
-   "MAXIMIN_TABOO"
+   "CENTER"
   ]
  },
  "cmaescpp.options.CorrectionMethod": {
@@ -2149,22 +2103,6 @@
    "DEFAULT",
    "EQUAL",
    "EXPONENTIAL"
-  ]
- },
- "cmaescpp.options.RepellingMetric": {
-  "kind": "enum",
-  "members": [
-   "EUCLIDEAN",
-   "CURRENT",
-   "ARCHIVED"
-  ]
- },
- "cmaescpp.options.RepellingType": {
-  "kind": "enum",
-  "members": [
-   "NONE",
-   "COVERAGE",
-   "ADAPTIVE"
   ]
  },
  "cmaescpp.options.RestartStrategy": {
@@ -2291,11 +2229,7 @@
     "kind": "property",
     "readonly": false
    },
-   "repelling_metric": {
-    "kind": "property",
-    "readonly": false
-   },
-   "repelling_type": {
+   "repelling_restart": {
     "kind": "property",
     "readonly": false
    },
@@ -2661,7 +2595,22 @@
     "overloads": [
      [
       [
-       "Settings",
+       "dimension",
+       null,
+       ""
+      ],
+      [
+       "mu0",
+       null,
+       ""
+      ],
+      [
+       "lambda0",
+       null,
+       ""
+      ],
+      [
+       "modules",
        null,
        ""
       ],
@@ -2711,18 +2660,6 @@
     "kind": "property",
     "readonly": false
    },
-   "for_population": {
-    "kind": "function",
-    "overloads": [
-     [
-      [
-       "n",
-       null,
-       ""
-      ]
-     ]
-    ]
-   },
    "lazy_update_interval": {
     "kind": "property",
     "readonly": false
@@ -2757,126 +2694,6 @@
    }
   }
  },
- "cmaescpp.repelling.AdaptiveRepelling": {
-  "bases": [
-   "Repelling"
-  ],
-  "kind": "class",
-  "members": {
-   "__init__": {
-    "kind": "function",
-    "overloads": [
-     []
-    ]
-   },
-   "average_restart_evaluations": {
-    "kind": "property",
-    "readonly": false
-   },
-   "grow_eta": {
-    "kind": "property",
-    "readonly": false
-   },
-   "initial_radius": {
-    "kind": "function",
-    "overloads": [
-     [
-      [
-       "p",
-       null,
-       ""
-      ]
-     ]
-    ]
-   },
-   "initial_radius_factor": {
-    "kind": "property",
-    "readonly": false
-   },
-   "last_restart_evaluations": {
-    "kind": "property",
-    "readonly": false
-   },
-   "local_max_rejection_rate": {
-    "kind": "property",
-    "readonly": false
-   },
-   "local_target_rejection_rate": {
-    "kind": "property",
-    "readonly": false
-   },
-   "max_radius": {
-    "kind": "function",
-    "overloads": [
-     [
-      [
-       "p",
-       null,
-       ""
-      ]
-     ]
-    ]
-   },
-   "max_radius_factor": {
-    "kind": "property",
-    "readonly": false
-   },
-   "max_rejection_rate": {
-    "kind": "property",
-    "readonly": false
-   },
-   "max_waste_ratio": {
-    "kind": "property",
-    "readonly": false
-   },
-   "min_checks_before_local_shrink": {
-    "kind": "property",
-    "readonly": false
-   },
-   "min_radius": {
-    "kind": "function",
-    "overloads": [
-     [
-      [
-       "p",
-       null,
-       ""
-      ]
-     ]
-    ]
-   },
-   "min_radius_factor": {
-    "kind": "property",
-    "readonly": false
-   },
-   "restart_eval_alpha": {
-    "kind": "property",
-    "readonly": false
-   },
-   "shrink_factor": {
-    "kind": "property",
-    "readonly": false
-   },
-   "target_rejection_rate": {
-    "kind": "property",
-    "readonly": false
-   }
-  }
- },
- "cmaescpp.repelling.CoverageRepelling": {
-  "bases": [
-   "Repelling"
-  ],
-  "kind": "class",
-  "members": {
-   "__init__": {
-    "kind": "function",
-    "overloads": [
-     []
-    ]
-   }
-  }
- },
  "cmaescpp.repelling.NoRepelling": {
   "bases": [
    "Repelling"
@@ -2901,18 +2718,6 @@
     "kind": "function",
     "overloads": [
      []
-    ]
-   },
-   "adapt_radii_after_sampling": {
-    "kind": "function",
-    "overloads": [
-     [
-      [
-       "p",
-       null,
-       ""
-      ]
-     ]
     ]
    },
    "archive": {
@@ -2994,38 +2799,6 @@
        "radius",
        null,
        ""
-      ],
-      [
-       "metric",
-       "array([],shape=(0,0),dtype=float64)",
-       ""
-      ]
-     ],
-     [
-      [
-       "solution",
-       null,
-       ""
-      ],
-      [
-       "radius",
-       null,
-       ""
-      ],
-      [
-       "min_radius",
-       null,
-       ""
-      ],
-      [
-       "max_radius",
-       null,
-       ""
-      ],
-      [
-       "metric",
-       "array([],shape=(0,0),dtype=float64)",
-       ""
       ]
      ]
     ]
@@ -3048,54 +2821,7 @@
      ]
     ]
    },
-   "checked_count": {
-    "kind": "property",
-    "readonly": false
-   },
-   "clamp_radius": {
-    "kind": "function",
-    "overloads": [
-     []
-    ]
-   },
    "criticality": {
-    "kind": "property",
-    "readonly": false
-   },
-   "distance": {
-    "kind": "function",
-    "overloads": [
-     [
-      [
-       "x",
-       null,
-       ""
-      ],
-      [
-       "p",
-       null,
-       ""
-      ]
-     ]
-    ]
-   },
-   "duplicate_evaluations": {
-    "kind": "property",
-    "readonly": false
-   },
-   "last_rejection_rate": {
-    "kind": "property",
-    "readonly": false
-   },
-   "max_radius": {
-    "kind": "property",
-    "readonly": false
-   },
-   "metric": {
-    "kind": "property",
-    "readonly": false
-   },
-   "min_radius": {
     "kind": "property",
     "readonly": false
    },
@@ -3104,10 +2830,6 @@
     "readonly": false
    },
    "radius": {
-    "kind": "property",
-    "readonly": false
-   },
-   "rejected_count": {
     "kind": "property",
     "readonly": false
    },
@@ -3164,18 +2886,6 @@
     "readonly": false
    }
   }
- },
- "cmaescpp.repelling.archived_metric": {
-  "kind": "function",
-  "overloads": [
-   [
-    [
-     "p",
-     null,
-     ""
-    ]
-   ]
-  ]
  },
  "cmaescpp.repelling.euclidian": {
   "kind": "function",
@@ -4733,12 +4443,6 @@
     "readonly": false
    }
   }
- },
- "cmaescpp.utils.build_info": {
-  "kind": "function",
-  "overloads": [
-   []
-  ]
  },
  "cmaescpp.utils.cdf": {
   "kind": "function",

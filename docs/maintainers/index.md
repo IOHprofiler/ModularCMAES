@@ -124,7 +124,9 @@ Each "queue" waits for `tell()`. After UPDATE and after END, `advance()` returns
 
 * **BEGIN** checks the stop conditions. When the optimizer stops, or when a restart criterion is
   met, the run ends and its center of mass is queued. Otherwise the generation goes on to SAMPLE.
-* **END**: the center of mass has its value, and the optimizer has stopped.
+* **END**: the center of mass has its value, and the optimizer has stopped. A later BEGIN
+  throws (`ask()` raises; `step()` and `mutate()` evaluate nothing) until the limit that stopped
+  it is raised (#204).
 * **RESTART** queues the hill-valley points of the repelling archive, one at a time, then starts the
   new run (`Parameters::finish_restart`).
 * **SAMPLE** starts the population (`mutation::Strategy::begin_population`, with the hook

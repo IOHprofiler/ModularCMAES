@@ -67,6 +67,12 @@ Parameters::Parameters(const Settings &settings, const Weights &weights) :
 
 void Parameters::resize_population(const size_t new_mu, const size_t new_lambda)
 {
+    // The weights need 1 <= mu <= lambda: lambda - mu negative weights (#212). Checked before
+    // anything changes
+    if (new_lambda < 1 || new_mu < 1 || new_mu > new_lambda)
+        throw std::invalid_argument("the population needs 1 <= mu <= lambda, got mu = " +
+                                    std::to_string(new_mu) +
+                                    ", lambda = " + std::to_string(new_lambda));
     // The populations keep their contents: the next generation makes pop old_pop (elitism, MSR,
     // PSR and sequential selection compare with it) and reserves the columns it needs (#117)
     mu = new_mu;
@@ -247,8 +253,8 @@ void Parameters::fit_lambda_to_budget()
     const size_t remaining = settings.budget > used ? settings.budget - used : 0;
     if (lambda <= remaining)
         return;
-    // Never more than lambda: past the budget (ask-tell that ignores break_conditions), a (1+1)-ES
-    // stays one (#114)
+    // Never more than lambda: past the budget (lowered during the restart; a stopped optimizer
+    // does not run, #204), a (1+1)-ES stays one (#114)
     size_t capped = std::min(lambda, std::max(min_lambda_after_restart, remaining));
     if (settings.modules.mirrored == parameters::Mirror::PAIRWISE)
         capped -= capped % 2;

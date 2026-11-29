@@ -58,9 +58,9 @@ class TestMutation(unittest.TestCase):
                 for cls in (mutation.SequentialSelection, mutation.NoSequentialSelection):
                     with self.subTest(mirror=mirror, factor=factor, cls=cls.__name__):
                         with self.assertRaisesRegex(ValueError, "seq_cutoff_factor"):
-                            cls(mirror, factor)
-        mutation.SequentialSelection(options.Mirror.NONE, 1.0)
-        mutation.SequentialSelection(options.Mirror.PAIRWISE, 1.5)
+                            cls(mirror, seq_cutoff_factor=factor)
+        mutation.SequentialSelection(options.Mirror.NONE, seq_cutoff_factor=1.0)
+        mutation.SequentialSelection(options.Mirror.PAIRWISE, seq_cutoff_factor=1.5)
 
     def get_cma(self, ssa, adapt_sigma=True):
         modules = parameters.Modules()

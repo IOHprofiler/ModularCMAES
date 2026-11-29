@@ -174,6 +174,17 @@ class Modules:
     def repelling_type(self, arg: modcma.c_maes.cmaescpp.options.RepellingType, /) -> None: ...
 
     @property
+    def repelling_restart(self) -> bool:
+        """
+        Deprecated (#195): the bool of 1.2.0, now repelling_type.
+
+        Setting True sets repelling_type to COVERAGE, the coverage-based taboo regions that 1.2.0's repelling restarts used (de Nobel et al. 2024); False sets NONE. The getter returns whether repelling_type is not NONE. Both warn (DeprecationWarning).
+        """
+
+    @repelling_restart.setter
+    def repelling_restart(self, arg: bool, /) -> None: ...
+
+    @property
     def repelling_metric(self) -> modcma.c_maes.cmaescpp.options.RepellingMetric:
         """
         options.RepellingMetric, default CURRENT: the distance between a sample and a taboo point of repelling restarts.
@@ -373,7 +384,7 @@ class Stats:
     @property
     def solutions(self) -> list[Solution]:
         """
-        list of Solution: the best solution of every finished run, appended when it ends, at a restart and when the optimizer stops (a copy of current_best, so with RESAMPLE possibly outside the box). Its center of mass, evaluated after it, can be better: see centers.
+        list of Solution: the best solution of every finished run, appended when it ends, at a restart and when the optimizer stops (a copy of current_best, so with RESAMPLE possibly outside the box). Its center of mass, evaluated after it, can be better: see centers. A run that stopped and is continued with a restart is appended twice (see centers).
 
         Reading returns a copy of the list and its elements, which stays valid and does not follow the optimizer; assign a list to change it.
         """
@@ -384,7 +395,7 @@ class Stats:
     @property
     def centers(self) -> list[Center]:
         """
-        list of Center: the record of every finished run, appended when it ends, at a restart and when the optimizer stops: its evaluated center of mass, with sigma, the metric and why it ended. One per run, as solutions.
+        list of Center: the record of every finished run, appended when it ends, at a restart and when the optimizer stops: its evaluated center of mass, with sigma, the metric and why it ended. One per run, as solutions, except for a run that stopped and is continued with a restart (a restart criterion with restart_strategy STOP, then STOP switched to RESTART; or a stop by the budget while a restart was due, then a larger budget): the restart evaluates the run's center of mass again and records the run a second time, with the same x (#204).
 
         Reading returns a copy of the list and its elements, which stays valid and does not follow the optimizer; assign a list to change it.
         """

@@ -130,8 +130,8 @@ what to do when a check fails is in `docs/maintainers/` (start with `docs/mainta
   options of `Modules`, the top-level names (`set_seed`, `settings_from_dict`, ...).
   * A renamed name keeps a deprecated alias (a `DeprecationWarning` that points at the caller).
   * A removed name raises an error that says what to use instead.
-  * `tests/api_dump.py` compares against the 1.x API; an accepted break goes into its `ACCEPTED`
-    list with a reason.
+  * `tests/api_dump.py` compares against the API of the 1.2.0 wheel from PyPI; an accepted break
+    goes into its `ACCEPTED` list with a reason.
 * **The bindings of internals may change without deprecation.** This covers the methods and helpers
   of the samplers, the step-size and selection classes, and the like: they are used for debugging,
   if at all. Note the change in the changelog, and add the `ACCEPTED` reason "internal".

@@ -158,7 +158,8 @@ the reason:
 
 * buffers that are written before they are read (`scratch_vector`, the workspaces of the
   decompositions, the buffers of the Woodbury update, `ModularCMAES::values`);
-* values that are computed again: the points of the Sobol cache, the halves of a running median;
+* values that are computed again: the points of the Sobol cache (from a `sobol::State` of their
+  own, #200), the halves of a running median;
 * outside the objects: the objective, the namespace `constants` and the static tolerances of the
   restart criteria (a run continues with the values of the process that loads it), and the state of
   the global generator.

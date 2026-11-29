@@ -7,6 +7,25 @@
 
 namespace es
 {
+/**
+ * The sampler of the baselines: sampling::get, and with Modules::mirrored (MIRRORED or PAIRWISE)
+ * every second sample the negation of the one before (sampling::Mirrored), as before #162 (#202).
+ * sampling::get no longer mirrors: ModularCMAES forms its pairs per generation
+ * (mutation::Strategy, #75). The baselines draw one sample at a time, so a pair can span two
+ * generations (two steps of the (1+1)-ES, around their own parents), and they select no pairs.
+ * With orthogonal sampling the blocks hold the first sample of each pair
+ * (Orthogonal::get_n_samples).
+ */
+inline std::shared_ptr<sampling::Sampler> get_sampler(const size_t d,
+                                                      const parameters::Modules &modules,
+                                                      const size_t lambda)
+{
+    auto sampler = sampling::get(d, modules, lambda);
+    if (modules.mirrored != parameters::Mirror::NONE)
+        sampler = std::make_shared<sampling::Mirrored>(sampler);
+    return sampler;
+}
+
 struct OnePlusOneES
 {
     OnePlusOneES(const size_t d,
@@ -25,7 +44,7 @@ struct OnePlusOneES
         budget(budget),
         target(target),
         rejection_sampling(modules.bound_correction == parameters::CorrectionMethod::RESAMPLE),
-        sampler(sampling::get(d, modules, 1)),
+        sampler(get_sampler(d, modules, 1)),
         corrector(bounds::get(modules.bound_correction, d)),
         settings{d}
     {
@@ -83,7 +102,7 @@ struct MuCommaLambdaES
         e(0),
         budget(budget),
         target(target),
-        sampler(sampling::get(d, modules, lambda)),
+        sampler(get_sampler(d, modules, lambda)),
         sigma_sampler(std::make_shared<sampling::Gaussian>(d)),
         global_sigma_sampler(std::make_shared<sampling::Gaussian>(1)),
         rejection_sampling(modules.bound_correction == parameters::CorrectionMethod::RESAMPLE),

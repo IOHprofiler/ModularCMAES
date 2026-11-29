@@ -83,6 +83,16 @@ struct NoCorrection : BoundCorrection
 
 struct Resample final : NoCorrection
 {
+    /**
+     * The coordinates outside the box are not moved: the sample is drawn again
+     * (mutation::Strategy::rejected). Except a fixed coordinate (lb_i == ub_i), which no sample
+     * hits: it is set to lb_i, as by every correction (#133). It made every sample fail the 5 d
+     * tries, and be evaluated outside the box (#201).
+     */
+    Vector correct_x(const Vector &xi,
+                     const Mask &oob,
+                     const Float sigma,
+                     const parameters::Settings &settings) override;
 };
 
 struct COTN final : BoundCorrection

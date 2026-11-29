@@ -186,9 +186,12 @@ Sobol::Sobol(const size_t dim, const std::shared_ptr<rng::Generator> &generator)
     Sampler(dim),
     cache(dim, *generator)
 {
+    // The tables of the sequence belong to this sampler (#200): another sampler, also in another
+    // thread, does not change them. Needed only for the points of the cache
+    const auto state = std::make_unique<sobol::State>();
     long long seed = 2;
     for (size_t i = 0; i < cache.n_samples; i++)
-        i8_sobol(static_cast<int>(d), &seed, cache.cache.data() + i * d);
+        i8_sobol(static_cast<int>(d), &seed, cache.cache.data() + i * d, *state);
 }
 
 Float expected_norm(const size_t d,

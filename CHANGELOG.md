@@ -15,9 +15,6 @@ modcma is now the C++ implementation only. Upgrading from 1.x: see the
   `evaluate_bbob`, `modcma.utils`) raise an error that says where they went; importing from the
   modules `modcma.parameters`, `modcma.sampling` and `modcma.utils` raises `ModuleNotFoundError`.
 * `ioh` is no longer a dependency (only the Python implementation used it).
-* `Modules.repelling_restart` (1.2.0): replaced by `Modules.repelling_type` (Added); `True` is
-  `COVERAGE`, `False` is `NONE`. The old name raises a plain `AttributeError` (a `TypeError` in
-  `settings_from_dict`), without a pointer to the new one.
 * Internal helpers of repelling: `repelling.hill_valley_test`, `TabooPoint.shares_basin` and
   `Repelling.update_archive` (the optimizer runs the hill-valley tests itself, #84); and
   `mutation.Strategy.mutate`.
@@ -165,6 +162,13 @@ modcma is now the C++ implementation only. Upgrading from 1.x: see the
 * The misspelled names of 1.x (above); `modcma.c_maes.utils.set_seed`, `build_info` and
   `compute_ert` (use `modcma.set_seed`, ...); and `AdaptiveRepelling.target_rejection_rate` and
   `local_target_rejection_rate`, which never had an effect.
+* `Modules.repelling_restart`, the bool of 1.2.0, now `Modules.repelling_type` (Added): setting
+  `True` sets `COVERAGE`, the coverage-based repelling of 1.2.0, `False` sets `NONE`; the getter
+  returns whether `repelling_type` is not `NONE`. `settings_from_dict`, `settings_from_config`
+  and `fmin` accept it too. It was removed without an alias after 1.2.0, so it raised
+  `AttributeError` (a `TypeError` in `settings_from_dict`) (#195). `COVERAGE` differs from the
+  repelling of 1.2.0 in its coverage, `Repelling.coverage` = 2 (20 in 1.2.0; changed in d588cc1,
+  2026-04-30), and in its radius (#158, Fixed).
 
 ### Changed
 
@@ -192,8 +196,13 @@ modcma is now the C++ implementation only. Upgrading from 1.x: see the
     `mu0` now whenever `lambda0` is passed.
 * Requires Python ≥ 3.10 and numpy ≥ 2.0 (was Python ≥ 3.8).
 * The bindings use nanobind instead of pybind11; the Python API of `modcma.c_maes` is unchanged by
-  the port (checked against a dump of the pybind11 API before it, `tests/api_dump.py`). The dump
-  was taken after the release of 1.2.0, so it does not cover `Modules.repelling_restart` (Removed).
+  the port. `tests/api_dump.py` checks it against a dump of the 1.2.0 wheel from PyPI (#195; it
+  was a dump of a commit 46 after the release, which missed `Modules.repelling_restart`, see
+  Deprecated). Internals: `mutation.SequentialSelection(mirror, mu, seq_cuttoff_factor)` of 1.2.0
+  is `SequentialSelection(mirror, *, seq_cutoff_factor)`, also `NoSequentialSelection`: the factor
+  is keyword-only, so 1.2.0's positional `mu` raises `TypeError` instead of being read as the
+  factor; `break_conditions` takes `mu`. `Weights(dimension, mu0, lambda0, modules,
+  expected_length_z)` is `Weights(settings, expected_length_z)`.
 * Much faster: an in-place population and allocation-free sampling, batched linear algebra, LAPACK
   and BLAS in high dimension, an exact low-rank update for `NATURAL_GRADIENT` (80× faster at
   d = 1000) and an O(1) stagnation criterion. A generation is 20–47× faster than pycma up to d = 10.
@@ -663,3 +672,66 @@ change results, compared on BBOB before and after (`tests/statistical.py`):
   with `Population.n_finite`, which counts every f but +inf. The parents are now the leading
   ranked points with f < +inf (#191). Only runs whose objective returns +inf or NaN change; the
   golden trajectories are bit-identical.
+* `ask()`, `step()` and `mutate()` after the optimizer had stopped ran another generation, which
+  could exceed the budget (#204). A stopped optimizer now keeps its state: `step()` returns `False`
+  and `mutate()` does nothing, both without evaluating, and `ask()` raises `RuntimeError` that
+  names the stop and the limit to raise ("the optimizer has stopped (budget); raise
+  p.settings.budget to continue"). Raising `p.settings.budget` or `max_generations`, or lowering
+  `target`, continues the run from that state with `step()`, `ask()` or `run()`. After a stop by a
+  restart criterion with `restart_strategy=STOP`, setting `p.settings.modules.restart_strategy` to
+  `RESTART` continues with a restart. That restart, like a larger budget after a stop by the budget
+  while a restart was due (as before), evaluates the run's center of mass a second time and records
+  the run twice in `stats.centers` and `stats.solutions`, with the same x. `run()` and `fmin` are
+  unchanged.
+* Setting `Parameters.mu` from Python did not resize the weights, so µ and the number of positive
+  weights differed: on the sphere (d = 5, seed 1, budget 3000) `p.mu = 6` with 4 positive weights
+  ended at f = 4.8 (1.8e-36 now), and `CMSA` read past its weights when µ exceeded their number
+  (#212).
+  Setting `mu` or `lamb` now calls `resize_population(mu, lamb)`, and a µ below 1 or above λ (a λ
+  below µ) raises `ValueError`; `resize_population` itself rejects µ > λ, for which the weights
+  wrapped around (size_t). Until the next restart the run continues as one created with that µ0
+  (with `restart_strategy=NONE` also with that λ0: the restart criteria keep the windows of the λ
+  the run started with). `settings.mu0` is not changed, so IPOP and BIPOP set µ of a new run to the
+  default of its λ.
+* `sampler=SOBOL` with d > 1111 ended the Python process: the Sobol sequence (`src/sobol.cpp`) has
+  direction numbers for 1111 dimensions and called `exit(1)` (#199). `Settings` now rejects it
+  (`ValueError` naming the limit), also when the optimizer is created after `settings.modules` was
+  changed in place; `sampling.Sobol` raises `ValueError` and a Sobol index that needs more than 62
+  bits `OverflowError`, instead of `exit()`.
+* The Sobol sequence kept its tables in function statics, shared by every `SOBOL` sampler of the
+  process (#200). Created one after another the samplers did not interfere, but created at once in
+  threads of the free-threaded build they raced: 8 optimizers of d = 20 to 27 created in threads
+  gave other first generations than each created alone (3 of 3 tries, Python 3.14t). The tables
+  are now a state of each sampler, used while it computes its points; the points are unchanged
+  (the golden trajectories are bit-identical). `_internal.i8_sobol` computes each point with a
+  state of its own.
+* `get_configspace` made `c1` and `cmu` active for `matrix_adaptation=NATURAL_GRADIENT` with
+  `active` and the `DEFAULT` or `UTILITY` weights (#203). `Settings` turns `DEFAULT` into
+  `UTILITY` there, and the utilities are not scaled by c1 and cmu, so the optimizer did not read
+  them: a tuner searched two dimensions without an effect. They are now active for
+  `NATURAL_GRADIENT` only with `active` and `EQUAL` or `EXPONENTIAL` weights. A test compares the
+  active `c1` and `cmu` with what changes the adaptation, over sampled configurations. The
+  evidence comments of the conditions cite functions instead of line numbers that had gone stale
+  (#215, item 7).
+* NaN objective values (#208). `Population.n_finite` counted every value but +inf, NaN too, so PSR
+  ranked values that included NaN with `<` in `std::stable_sort`, which is undefined behaviour:
+  with `ssa=PSR` and an objective that is NaN on a region (the sphere, d = 4, NaN where x₂ > 2,
+  from x0 = 3, seed 2), σ grew to 1e154 and the best f was 17.9 after 4000 evaluations; now the run
+  reaches 1e-8 after 753. `n_finite` now counts f < +inf. The sorts of objective
+  values (`utils::sort_index_inplace`, the median of the `Stagnation` criterion) put NaN last,
+  and MSR, TPA and TPA_INPLACE compare with the same rule (`utils::better`): a NaN test point of
+  TPA_INPLACE counted as the best point, a NaN reference of MSR as better than every offspring,
+  and a NaN point of TPA as a tie. Results change only when the objective returns NaN; the golden
+  trajectories are bit-identical.
+* `RESAMPLE` with a fixed coordinate (lb_i == ub_i) evaluated points outside the box (#201): it drew
+  a sample again while any coordinate was outside, and no sample hits a fixed value, so every point
+  failed the 5d tries and was evaluated as it was (594 of 595 points with d = 2, lb = (−5, 1),
+  ub = (5, 1)). The fixed coordinate is now set to lb_i, as by the other corrections (#133), and
+  only the other coordinates decide whether to sample again. The other corrections were checked
+  with the same box: they kept every point in it.
+* The baselines `es.OnePlusOneES` and `es.MuCommaLambdaES` ignored `Modules.mirrored` since the
+  change of the mirrored pairs (#75, #162): they mirrored through `sampling.get`, which no longer
+  wraps a `Mirrored` sampler, and with `orthogonal` their blocks kept the size for mirrored pairs
+  (#202). They mirror again as before: with `MIRRORED` or `PAIRWISE`, every second sample is the
+  negation of the one before (`sampling.Mirrored`; in C++ `es::get_sampler`), so the orthogonal
+  blocks hold the first samples of the pairs. Without `mirrored` nothing changes.

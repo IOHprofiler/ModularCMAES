@@ -94,6 +94,7 @@ struct Population
 
     void keep_only(const std::vector<size_t> &idx);
 
+    //! The number of active individuals with f < +inf: neither +inf (not evaluated) nor NaN (#208)
     size_t n_finite() const;
 
   private:

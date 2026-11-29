@@ -362,14 +362,17 @@ class TestBudget(unittest.TestCase):
             self.assertEqual(es.p.stats.evaluations, used)
 
     def test_a_restart_past_the_budget_keeps_the_one_plus_one(self):
-        # ask-tell that ignores break_conditions: the first generation after a restart was capped
-        # to at least 2 points, which turned lambda = 1 into 2
-        es = ModularCMAES(Settings(3, lambda0=1, budget=30, seed=1))
+        # The first generation after a restart was capped to at least 2 points, which turned
+        # lambda = 1 into 2. A stopped optimizer no longer runs (#204): the restart is past the
+        # budget when the budget is lowered while the restart's center of mass is evaluated
+        es = ModularCMAES(Settings(3, lambda0=1, budget=1000, seed=1))
         es.p.criteria.items.append(RestartEvery(5))
-        while es.p.stats.evaluations < 80:
+        while not es.p.stats.centers:
             X = es.ask()
+            if not es.accepts_gradient:  # the center of mass of the run that ends
+                es.p.settings.budget = es.p.stats.evaluations + 2
             es.tell([sphere(x) for x in X])
-        self.assertGreater(len(es.p.stats.centers), 1)
+        self.assertEqual(es.p.stats.t_run, 0)  # the restart is done
         self.assertEqual((es.p.lamb, es.p.mu), (1, 1))
 
 
@@ -490,6 +493,114 @@ class TestSmallFixes(unittest.TestCase):
         es.p.resize_population(es.p.mu, es.p.lamb)
         es.ask()  # the next generation: the previous one is old_pop
         self.assertEqual(es.p.old_pop.n_finite, 8)
+
+    def test_setting_mu_or_lamb_is_constructing_with_it(self):
+        # #212: the setters go through resize_population, so the weights follow. Setting mu broke
+        # the run (4 positive weights for mu = 6: f = 4.8 after 3000 evaluations on the sphere).
+        # The same run with restart_strategy NONE (the default): with restart criteria, setting
+        # lamb keeps their windows of the lamb the run started with, and after an IPOP or BIPOP
+        # restart mu is the default of the new lambda (settings.mu0 is not changed)
+        def trajectory(es):
+            out = []
+            for _ in range(30):
+                es.step(sphere)
+                out.append((es.p.mutation.sigma, es.p.stats.evaluations, *es.p.adaptation.m))
+            return out
+
+        for modules in (dict(), dict(matrix_adaptation="CMSA"), dict(active=True),
+                        dict(ssa="SA"), dict(weights="UTILITY"), dict(ssa="TPA"),
+                        dict(sequential_selection=True), dict(mirrored="PAIRWISE")):
+            with self.subTest(**modules):
+                reference = ModularCMAES(c_maes.settings_from_dict(
+                    5, seed=2, mu0=3, lambda0=12, **modules))
+                mu_set = ModularCMAES(c_maes.settings_from_dict(5, seed=2, lambda0=12, **modules))
+                mu_set.p.mu = 3
+                lamb_set = ModularCMAES(c_maes.settings_from_dict(5, seed=2, mu0=3, **modules))
+                lamb_set.p.lamb = 12
+                expected = trajectory(reference)
+                self.assertEqual(trajectory(mu_set), expected)
+                self.assertEqual(trajectory(lamb_set), expected)
+                self.assertEqual(len(mu_set.p.weights.positive), 3)
+
+    def test_invalid_mu_or_lamb_raises(self):
+        es = ModularCMAES(Settings(4, lambda0=8, mu0=4, seed=1))
+        es.step(sphere)
+        state = es.__getstate__()
+        for name, value in (("mu", 0), ("mu", -1), ("mu", 9), ("lamb", 0), ("lamb", 3)):
+            with self.assertRaises(ValueError, msg=f"{name} = {value}"):
+                setattr(es.p, name, value)
+        for mu, lamb in ((0, 8), (9, 8), (1, 0)):
+            with self.assertRaises(ValueError):
+                es.p.resize_population(mu, lamb)
+        self.assertEqual(es.__getstate__(), state)  # nothing changed
+        es.p.lamb = 16  # grow lambda first, then mu
+        es.p.mu = 8
+        self.assertEqual((es.p.mu, es.p.lamb, len(es.p.weights.weights)), (8, 16, 16))
+        es.run(sphere)
+        self.assertLess(es.p.stats.global_best.y, 1e-8)
+
+    def test_rank_based_rules_with_nan_values(self):
+        # #208: an objective that is NaN on a region (here x[1] > 2: the optimum, at 0, is
+        # outside it). Every rank-based rule treats NaN as worse than every number, as the sorts
+        # do: PSR sorted values with NaN with <, undefined behaviour; MSR, TPA and TPA_INPLACE
+        # compared with < (a NaN test point of TPA_INPLACE counted as the best)
+        def objective(x):
+            return float("nan") if x[1] > 2.0 else sphere(x)
+
+        for ssa in ("PSR", "MSR", "TPA", "TPA_INPLACE", "CSA", "XNES", "SR"):
+            for extra in (dict(), dict(elitist=True), dict(mirrored="PAIRWISE")):
+                with self.subTest(ssa=ssa, **extra):
+                    es = ModularCMAES(c_maes.settings_from_dict(
+                        4, ssa=ssa, x0=np.full(4, 3.0), sigma0=1.0, seed=2, budget=4000,
+                        target=1e-8, **extra))
+                    es.run(objective)
+                    self.assertTrue(np.isfinite(es.p.mutation.sigma))
+                    self.assertLess(es.p.stats.global_best.y, 1e-8)
+
+    def test_tpa_inplace_and_msr_rank_nan_last(self):
+        # The test points of TPA_INPLACE are individuals 0 and 1 (+ and - the direction): a NaN
+        # value of the second is the worst, so every other point is better (rank difference 1);
+        # with <, none was (0)
+        es = ModularCMAES(c_maes.settings_from_dict(4, ssa="TPA_INPLACE", seed=1, lambda0=8))
+        for _ in range(2):
+            X = es.ask()
+            es.tell([sphere(x) for x in X])
+        X = es.ask()
+        f = np.array([sphere(x) for x in X])
+        f[1] = np.nan
+        es.tell(f)
+        self.assertEqual(es.p.mutation.rank_difference, (7 - sum(f[2:] < f[0]) - 0) / 7)
+        # MSR: the reference is the value of rank 0.3 lambda (2 of 8) of the previous
+        # generation; NaN when 6 of its 8 values are: every offspring is better (sigma grows);
+        # with <, none was (sigma shrank)
+        es = ModularCMAES(c_maes.settings_from_dict(4, ssa="MSR", seed=1, lambda0=8))
+        X = es.ask()
+        es.tell([sphere(x) for x in X])
+        X = es.ask()
+        es.tell([sphere(X[0]), sphere(X[1])] + [float("nan")] * 6)
+        s = es.p.mutation.s
+        X = es.ask()
+        es.tell([sphere(x) for x in X])
+        self.assertGreater(es.p.mutation.s, s)
+
+    def test_tpa_ranks_a_nan_point_last(self):
+        # #208: TPA's two points are the last two of ask(), m + step first. A NaN value of that
+        # point is worse than the other's: the step size shrinks (rank_tpa = -a_tpa); with < the
+        # two were a tie (0)
+        es = ModularCMAES(c_maes.settings_from_dict(4, ssa="TPA", seed=1, lambda0=8))
+        X = es.ask()
+        while len(X) != 10:  # the first generation of a run has no TPA points
+            es.tell([sphere(x) for x in X])
+            X = es.ask()
+        f = np.array([sphere(x) for x in X])
+        f[8] = np.nan
+        es.tell(f)
+        self.assertEqual(es.p.mutation.rank_tpa, -es.p.mutation.a_tpa)
+        X = es.ask()
+        f = np.array([sphere(x) for x in X])
+        f[9] = np.nan  # the point m - step: the other one is better
+        es.tell(f)
+        self.assertEqual(es.p.mutation.rank_tpa, es.p.mutation.a_tpa + es.p.mutation.b_tpa)
 
     def test_mu_comma_lambda_es_budget(self):
         es = c_maes.es.MuCommaLambdaES(4, np.zeros(4), budget=25)

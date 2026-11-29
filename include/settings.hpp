@@ -545,6 +545,13 @@ struct Settings
                 "lambda0 = " + std::to_string(lambda0) +
                     " is odd, but mirrored PAIRWISE needs an even lambda0 (the constructor "
                     "increases an odd lambda0 by one)");
+        // The table of direction numbers of the Sobol sequence (sobol.cpp) has 1111 dimensions;
+        // a larger d ended the process when the sampler was created (#199)
+        require(modules.sampler != BaseSampler::SOBOL ||
+                    dim <= static_cast<size_t>(sobol::max_dim),
+                "sampler SOBOL supports at most d = " + std::to_string(sobol::max_dim) +
+                    " (the table of direction numbers of the Sobol sequence), got d = " +
+                    std::to_string(dim));
     }
 
     /**

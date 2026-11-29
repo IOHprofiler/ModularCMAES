@@ -48,8 +48,11 @@ class TestDeprecatedNames(unittest.TestCase):
         with warnings.catch_warnings():
             warnings.simplefilter("error", DeprecationWarning)
             mutation.SequentialSelection(options.Mirror.NONE, seq_cutoff_factor=2.0)
-            mutation.SequentialSelection(options.Mirror.NONE, 2.0)
             mutation.NoSequentialSelection(options.Mirror.NONE, seq_cutoff_factor=2.0)
+        # The factor is keyword-only: 1.2.0's second positional argument was mu (internal)
+        for cls in (mutation.SequentialSelection, mutation.NoSequentialSelection):
+            with self.assertRaises(TypeError):
+                cls(options.Mirror.NONE, 6)
         self.assert_warns_here(
             lambda: mutation.NoSequentialSelection(options.Mirror.NONE, seq_cuttoff_factor=2.0))
 
@@ -59,6 +62,29 @@ class TestDeprecatedNames(unittest.TestCase):
         self.assertEqual(self.assert_warns_here(lambda: r.local_target_rejection_rate), 0.2)
         s = selection.Strategy(c_maes.Modules())
         self.assertIsInstance(self.assert_warns_here(lambda: s.elitsm), selection.NoElitism)
+
+    def test_repelling_restart(self):
+        # 1.2.0's bool (#195): True is COVERAGE, the coverage-based repelling of 1.2.0, False NONE
+        modules = c_maes.Modules()
+        self.assertFalse(self.assert_warns_here(lambda: modules.repelling_restart))
+        self.assert_warns_here(lambda: setattr(modules, "repelling_restart", True))
+        self.assertEqual(modules.repelling_type, options.RepellingType.COVERAGE)
+        modules.repelling_type = options.RepellingType.ADAPTIVE
+        self.assertTrue(self.assert_warns_here(lambda: modules.repelling_restart))
+        self.assert_warns_here(lambda: setattr(modules, "repelling_restart", False))
+        self.assertEqual(modules.repelling_type, options.RepellingType.NONE)
+        for value, expected in ((True, "COVERAGE"), (False, "NONE")):
+            settings = self.assert_warns_here(
+                lambda: c_maes.settings_from_dict(3, repelling_restart=value))
+            self.assertEqual(settings.modules.repelling_type.name, expected)
+            es = self.assert_warns_here(lambda: c_maes.fmin(
+                lambda x: float(np.sum(x**2)), np.ones(2), 0.5, 50, repelling_restart=value)[3])
+            self.assertEqual(es.p.settings.modules.repelling_type.name, expected)
+        with self.assertRaises(TypeError):
+            c_maes.settings_from_dict(3, repelling_restart="COVERAGE")
+        # Not a module of its own: not in the options, the configuration space or the docs tables
+        self.assertNotIn("repelling_restart", c_maes.get_all_module_options())
+        self.assertNotIn("repelling_restart", list(c_maes.get_configspace(3).keys()))
 
     def test_warnings_as_errors(self):
         with warnings.catch_warnings():

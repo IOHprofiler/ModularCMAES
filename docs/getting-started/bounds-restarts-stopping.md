@@ -88,6 +88,25 @@ Every run then ends with one evaluation of its center of mass, `es.center_of_mas
 distribution; clipped to the bounds when a bound correction is used), as pycma's `eval_final_mean`:
 the budget always keeps that evaluation. After it `es.break_conditions()` holds.
 
+A stopped optimizer keeps its state: `step()` returns `False` and evaluates nothing, and `ask()`
+raises `RuntimeError`, naming the stop and the limit to raise. Raising that limit
+(`es.p.settings.budget`, `max_generations`, or a lower `target`) continues the run from where it
+stopped, with `step()`, `ask()` or `run()`; the new budget is not exceeded either:
+
+```python
+es = modcma.ModularCMAES(modcma.Settings(5, budget=1_000, seed=1))
+es.run(sphere)
+assert not es.step(sphere)  # stopped: no evaluation
+es.p.settings.budget += 1_000
+es.run(sphere)  # continues, up to 2000 evaluations
+print(es.p.stats.evaluations)
+```
+
+After a stop by a restart criterion with `restart_strategy=STOP`, setting
+`es.p.settings.modules.restart_strategy` to `RESTART` continues the optimizer with a restart (the
+run that stopped is then recorded twice in `es.p.stats.centers`, see
+[restarts](../guide/restarts.md#restart-strategies)).
+
 The result is in `es.p.stats`: `global_best` (`.x`, `.y`), `evaluations`, `t` (generations), the
 best solution of the current run, `current_best`, and a record of every run in `centers`: its
 evaluated center of mass with `sigma`, the `metric` and the `reasons` it ended, and `std`, the

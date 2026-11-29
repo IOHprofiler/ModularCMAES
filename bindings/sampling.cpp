@@ -134,7 +134,7 @@ void define_samplers(nb::module_ &main)
         .def(nb::init<size_t>(),
              nb::arg("d"),
              "Samples of dimension d, at most 1111 (the table of direction numbers): a larger "
-             "d terminates the process.")
+             "d raises ValueError (#199).")
         .def("__call__", &Sobol::operator(), "One sample: the next point in the random order.");
 
     nb::class_<Halton, Sampler>(m,

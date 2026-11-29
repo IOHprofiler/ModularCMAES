@@ -138,6 +138,8 @@ struct Parameters
     //! the evaluation of the new run's center of mass
     [[nodiscard]] bool restart_fits() const;
 
+    //! Change mu and lambda now: the sampler and the weights are reset for them, the populations
+    //! keep their contents. Throws std::invalid_argument unless 1 <= new_mu <= new_lambda (#212)
     void resize_population(const size_t new_mu, const size_t new_lambda);
 
   private:

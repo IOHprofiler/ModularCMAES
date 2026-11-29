@@ -375,7 +375,10 @@ void TPA::tell_extra_points(Eigen::Ref<const Vector> f,
     p.stats.update_best(X.col(1), f_neg, p.settings.in_domain(X.col(1)));
     // A tie (as after a restart, when dm = 0 and both points are the mean) is no signal: 0, as the
     // sign of the rank difference in pycma's TPA; it counted as a success (sigma grew by 16 %)
-    this->rank_tpa = f_neg < f_pos ? -a_tpa : (f_pos < f_neg ? a_tpa + b_tpa : Float(0.0));
+    // NaN is worse than every number (utils::better, #208): with <, a NaN point made a tie
+    this->rank_tpa = utils::better(f_neg, f_pos)
+                         ? -a_tpa
+                         : (utils::better(f_pos, f_neg) ? a_tpa + b_tpa : Float(0.0));
 }
 
 void TPA::adapt(const parameters::Weights &w,
@@ -445,9 +448,14 @@ void TPAInPlace::on_population_complete(parameters::Parameters &p)
         rank_difference = -1.0;
         return;
     }
-    const auto f = p.pop.f.head(n).array();
-    const Float better_than_1 = (f < p.pop.f(1)).cast<Float>().sum();
-    const Float better_than_0 = (f < p.pop.f(0)).cast<Float>().sum();
+    // NaN is worse than every number, as in the sort (utils::better, #208): with <, a NaN test
+    // point counted as the best
+    Float better_than_1 = 0.0, better_than_0 = 0.0;
+    for (Eigen::Index i = 0; i < n; ++i)
+    {
+        better_than_1 += utils::better(p.pop.f(i), p.pop.f(1)) ? 1.0 : 0.0;
+        better_than_0 += utils::better(p.pop.f(i), p.pop.f(0)) ? 1.0 : 0.0;
+    }
     rank_difference = (better_than_1 - better_than_0) / static_cast<Float>(n - 1);
 }
 
@@ -494,8 +502,23 @@ void MSR::adapt(const parameters::Weights &w,
         const auto j1 = std::min<Eigen::Index>(static_cast<Eigen::Index>(std::ceil(j)),
                                                static_cast<Eigen::Index>(n_old) - 1);
         const Float frac = j - std::floor(j);
-        const Float k = (1.0 - frac) * (f < old_pop.f(j0)).cast<Float>().sum() +
-                        frac * (f <= old_pop.f(j1)).cast<Float>().sum();
+        Float k;
+        if (std::isnan(old_pop.f(j1)))
+        {
+            // NaN is worse than every number, as in the sort (utils::better, #208). With a number
+            // as reference, < and <= already count a NaN offspring as not better. A NaN reference
+            // (old_pop is sorted, NaN last; j0 <= j1) has every number below it and every value
+            // at most as good, where < counted none. A branch of its own, so that the expression
+            // of the common case stays as it was: gcc with FMA (x86-64-v3) contracts it by the
+            // shape of the code, and rewriting it changed the last bits of two golden runs
+            const Float below_j0 = std::isnan(old_pop.f(j0))
+                                       ? static_cast<Float>((f == f).count())
+                                       : (f < old_pop.f(j0)).cast<Float>().sum();
+            k = (1.0 - frac) * below_j0 + frac * lambda;
+        }
+        else
+            k = (1.0 - frac) * (f < old_pop.f(j0)).cast<Float>().sum() +
+                frac * (f <= old_pop.f(j1)).cast<Float>().sum();
         // z >= 0 iff the median offspring is better than the j-th best of the previous generation.
         // Centered at lambda / 2 as pycma; Loshchilov (2014) restates the paper with (lambda + 1) / 2,
         // which on BBOB (d = 20) solved Rosenbrock and the bent cigar in 15 of 25 runs, pycma's in

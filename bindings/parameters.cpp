@@ -136,10 +136,11 @@ void define_population(nb::module_ &main)
              "    The columns to keep; an index of capacity or more raises IndexError.")
         .def_prop_ro("n_finite",
                      &Population::n_finite,
-                     "The number of active individuals whose f is not +inf.\n\n"
+                     "The number of active individuals whose f is below +inf: neither +inf "
+                     "nor NaN.\n\n"
                      "Unevaluated individuals have f = +inf. (Before 2.0, so had the worse "
                      "individual of each pair under pairwise selection; it keeps its value now, "
-                     "see n_ranked.)")
+                     "see n_ranked. NaN values were counted, #208.)")
         .def_prop_rw(
             "n_ranked",
             [](const Population &p) { return p.ranked(); },
@@ -368,6 +369,23 @@ void define_parameters(nb::module_ &main)
                 "Restarts avoid the regions of the optima found by earlier runs (taboo "
                 "points). No effect without restarts (restart_strategy STOP, or NONE unless "
                 "UnableToAdapt holds). See modcma.c_maes.options.RepellingType.")
+        .def_prop_rw(
+            "repelling_restart",
+            [](const Modules &m) {
+                warn_deprecated("Modules.repelling_restart is deprecated; use "
+                                "Modules.repelling_type (True: COVERAGE, False: NONE)");
+                return m.repelling_type != RepellingType::NONE;
+            },
+            [](Modules &m, const bool on) {
+                warn_deprecated("Modules.repelling_restart is deprecated; use "
+                                "Modules.repelling_type (True: COVERAGE, False: NONE)");
+                m.repelling_type = on ? RepellingType::COVERAGE : RepellingType::NONE;
+            },
+            "Deprecated (#195): the bool of 1.2.0, now repelling_type.\n\n"
+            "Setting True sets repelling_type to COVERAGE, the coverage-based taboo regions "
+            "that 1.2.0's repelling restarts used (de Nobel et al. 2024); False sets NONE. The "
+            "getter returns whether repelling_type is not NONE. Both warn "
+            "(DeprecationWarning).")
         .def_rw("repelling_metric",
                 &Modules::repelling_metric,
                 "options.RepellingMetric, default CURRENT: the distance between a sample and a "
@@ -479,7 +497,8 @@ void define_parameters(nb::module_ &main)
             "list of Solution: the best solution of every finished run, appended when it "
             "ends, at a restart and when the optimizer stops (a copy of current_best, so with "
             "RESAMPLE possibly outside the box). Its center of mass, evaluated after it, can "
-            "be better: see centers.\n\n"
+            "be better: see centers. A run that stopped and is continued with a restart is "
+            "appended twice (see centers).\n\n"
             "Reading returns a copy of the list and its elements, which stays valid and does "
             "not follow the optimizer; assign a list to change it.")
         .def_prop_rw(
@@ -488,7 +507,11 @@ void define_parameters(nb::module_ &main)
             [](Stats &s, const std::vector<Center> &centers) { s.centers = centers; },
             "list of Center: the record of every finished run, appended when it ends, at a "
             "restart and when the optimizer stops: its evaluated center of mass, with sigma, "
-            "the metric and why it ended. One per run, as solutions.\n\n"
+            "the metric and why it ended. One per run, as solutions, except for a run that "
+            "stopped and is continued with a restart (a restart criterion with restart_strategy "
+            "STOP, then STOP switched to RESTART; or a stop by the budget while a restart was "
+            "due, then a larger budget): the restart evaluates the run's center of mass again "
+            "and records the run a second time, with the same x (#204).\n\n"
             "Reading returns a copy of the list and its elements, which stays valid and does "
             "not follow the optimizer; assign a list to change it.")
         .def_rw("current_best",
@@ -1264,31 +1287,67 @@ void define_parameters(nb::module_ &main)
              "contents: the next generation compares with this one (elitism, MSR, PSR, "
              "sequential selection) and reserves the columns it needs. The restart strategies do "
              "not call it: they change mu and lamb, which the reset of the restart then "
-             "uses.\n\n"
+             "uses. Setting mu or lamb calls it. Call it between generations.\n\n"
              "Parameters\n"
              "----------\n"
              "new_mu : int\n"
              "    The number of parents.\n"
              "new_lambda : int\n"
-             "    The number of offspring per generation.")
+             "    The number of offspring per generation.\n\n"
+             "Raises\n"
+             "------\n"
+             "ValueError\n"
+             "    Unless 1 <= new_mu <= new_lambda (#212); nothing changes then.")
         .def_rw("settings",
                 &Parameters::settings,
                 "The Settings of this optimizer, a copy of those it was created with.\n\n"
                 "Setting a field of it checks that field alone: the checks between fields and "
                 "the adjustments of the constructor do not run again, and the module objects are "
                 "not rebuilt.")
-        .def_rw("mu",
-                &Parameters::mu,
-                "The current number of parents: settings.mu0 at first. A restart that changes "
-                "lamb (IPOP, BIPOP, the cap of the first generation at the budget) sets it to "
-                "the default of the new lambda, lamb // 2 (lamb // 4 with ssa SA or "
-                "matrix_adaptation CMSA), or, when settings.mu0 was given, to mu0 / lambda0 of "
-                "lamb, rounded half up, at least 1.")
-        .def_rw("lamb",
-                &Parameters::lambda,
-                "The current number of offspring per generation (lambda): settings.lambda0 at "
-                "first, changed by IPOP and BIPOP restarts, and capped at a restart near the end "
-                "of the budget (the first generation of the new run takes at most the rest).")
+        .def_prop_rw(
+            "mu",
+            [](const Parameters &p) { return p.mu; },
+            [](Parameters &p, const long long mu) {
+                // Through resize_population, so that the weights follow (#212)
+                if (mu < 1 || static_cast<unsigned long long>(mu) > p.lambda)
+                    throw nb::value_error(("mu must be between 1 and lamb = " +
+                                           std::to_string(p.lambda) + ", got " +
+                                           std::to_string(mu))
+                                              .c_str());
+                p.resize_population(static_cast<size_t>(mu), p.lambda);
+            },
+            "The current number of parents: settings.mu0 at first. A restart that changes "
+            "lamb (IPOP, BIPOP, the cap of the first generation at the budget) sets it to "
+            "the default of the new lambda, lamb // 2 (lamb // 4 with ssa SA or "
+            "matrix_adaptation CMSA), or, when settings.mu0 was given, to mu0 / lambda0 of "
+            "lamb, rounded half up, at least 1.\n\n"
+            "Setting it calls resize_population(mu, lamb), so the weights and the sampler "
+            "follow: until the next restart the run continues as one created with this mu0. "
+            "settings.mu0 is not changed, so a restart that changes lamb (IPOP, BIPOP, the cap "
+            "of the first generation at the budget) sets mu to the default of the new lambda, "
+            "not to this mu's ratio to lamb. A value below 1 or above lamb raises ValueError "
+            "(#212); to change both, call resize_population. Set it between generations.")
+        .def_prop_rw(
+            "lamb",
+            [](const Parameters &p) { return p.lambda; },
+            [](Parameters &p, const long long lambda) {
+                // Through resize_population, as mu (#212)
+                if (lambda < 1 || static_cast<unsigned long long>(lambda) < p.mu)
+                    throw nb::value_error(("lamb must be at least mu = " + std::to_string(p.mu) +
+                                           " (and at least 1), got " + std::to_string(lambda))
+                                              .c_str());
+                p.resize_population(p.mu, static_cast<size_t>(lambda));
+            },
+            "The current number of offspring per generation (lambda): settings.lambda0 at "
+            "first, changed by IPOP and BIPOP restarts, and capped at a restart near the end "
+            "of the budget (the first generation of the new run takes at most the rest).\n\n"
+            "Setting it calls resize_population(mu, lamb), as setting mu does. A value below 1 "
+            "or below mu raises ValueError (#212). Set it between generations. It is not the "
+            "same as creating the optimizer with this lambda0 when the run has restart "
+            "criteria (restart_strategy other than NONE): they keep the windows they computed "
+            "from the lamb the run started with until the next restart, and some criteria "
+            "exist only when the optimizer was created with lambda0 > 1. A restart strategy "
+            "that changes the population sets it again.")
         // shared_ptr<Adaptation> comes back as its most-derived bound type
         .def_rw("adaptation",
                 &Parameters::adaptation,
@@ -1409,7 +1468,10 @@ bool step_with(ModularCMAES &c,
         auto f = nb::cast<FunctionType>(objective);
         return c.step(f, gradient);
     }
-    // As ModularCMAES::step: a new population gets its gradient point before it is evaluated
+    // As ModularCMAES::step: a stopped optimizer evaluates nothing (#204), and a new population
+    // gets its gradient point before it is evaluated
+    if (c.break_conditions())
+        return false;
     do
     {
         c.ask();
@@ -1531,7 +1593,9 @@ void define_cmaes(nb::module_ &m)
             "optimizer stops (stop_conditions()), it evaluates the final center of mass instead "
             "of a generation, and select(), recombine() and adapt() then do nothing: the 1.x "
             "loop `while not es.break_conditions(): es.mutate(f); es.select(); ...` ends as "
-            "run() does.\n\n"
+            "run() does. Once the optimizer has stopped (break_conditions()), mutate() evaluates "
+            "nothing, and the steps after it do nothing, until the limit that stopped it is "
+            "raised (see step()).\n\n"
             "Parameters\n"
             "----------\n"
             "objective : callable\n"
@@ -1567,10 +1631,11 @@ void define_cmaes(nb::module_ &m)
              nb::arg("gradient") = nb::none(),
              "Run one generation (with a restart first, when one is due).\n\n"
              "When the optimizer stops (stop_conditions()), the call evaluates the final center "
-             "of mass instead, one evaluation, and returns False. step() does not check "
-             "break_conditions() first: called after the optimizer has stopped, it runs another "
-             "generation, which can exceed the budget (run() checks before every "
-             "generation).\n\n"
+             "of mass instead, one evaluation, and returns False. Once the optimizer has stopped "
+             "(break_conditions()), step() evaluates nothing and returns False; the state is kept "
+             "as it was at the stop. Raising the limit that stopped it (p.settings.budget, "
+             "p.settings.max_generations, or a lower p.settings.target) continues the run from "
+             "that state, with step(), ask() or run(); the budget is never exceeded.\n\n"
              "Parameters\n"
              "----------\n"
              "objective : callable\n"
@@ -1647,13 +1712,20 @@ void define_cmaes(nb::module_ &m)
              "first and, with repelling restarts, then for the points of the hill-valley tests, "
              "one at a time; when the optimizer stops (stop_conditions()), the last ask() "
              "returns it, and break_conditions() holds after its tell().\n\n"
-             "ask() does not check break_conditions(): after the optimizer has stopped, it starts "
-             "another generation.\n\n"
+             "Once the optimizer has stopped (break_conditions()), ask() raises RuntimeError. "
+             "Raising the limit that stopped it (p.settings.budget, p.settings.max_generations, "
+             "or a lower p.settings.target) continues the run from the state of the stop.\n\n"
              "Returns\n"
              "-------\n"
              "numpy.ndarray\n"
              "    (k, d), in the space of the objective; a copy, so changing it does not change "
-             "the optimizer (give changed points to tell(f, X)).")
+             "the optimizer (give changed points to tell(f, X)).\n\n"
+             "Raises\n"
+             "------\n"
+             "RuntimeError\n"
+             "    The optimizer has stopped (break_conditions()); the message names the stop "
+             "and the limit to raise, e.g. \"the optimizer has stopped (budget); raise "
+             "p.settings.budget to continue\".")
         .def("tell",
              &tell,
              nb::sig("def tell(self, f: numpy.typing.ArrayLike, X: numpy.typing.ArrayLike | None "
@@ -1684,7 +1756,8 @@ void define_cmaes(nb::module_ &m)
              "Raises\n"
              "------\n"
              "RuntimeError\n"
-             "    No points are pending (call ask() first).\n"
+             "    No points are pending (call ask() first; once the optimizer has stopped, the "
+             "message names the stop and the limit to raise, as ask()'s).\n"
              "ValueError\n"
              "    f or X does not match the points of ask().")
         .def_prop_ro("has_pending",
@@ -1738,8 +1811,14 @@ void define_cmaes(nb::module_ &m)
              "Whether the optimizer has stopped; meaningful between generations (after tell() "
              "returned True).\n\n"
              "True when stop_conditions() hold and the final center of mass has been evaluated "
-             "(the last ask() and tell(), or step()). False again when the stop conditions no "
-             "longer hold, after the budget was raised: the run continues.")
+             "(the last ask() and tell(), or step()). While it holds, step() and mutate() "
+             "evaluate nothing and ask() raises RuntimeError: the state stays as it was at the "
+             "stop. False again when the stop conditions no longer hold, after "
+             "p.settings.budget or p.settings.max_generations was raised or p.settings.target "
+             "lowered: the run continues from that state. After a stop by a restart criterion "
+             "with restart_strategy STOP, setting p.settings.modules.restart_strategy to "
+             "RESTART continues with a restart (which records the run in p.stats.centers a "
+             "second time, see Stats.centers).")
         .def("stop_conditions",
              &ModularCMAES::stop_conditions,
              "Whether the optimizer should stop: then the next ask() (or step()) evaluates the "
@@ -1767,10 +1846,13 @@ void define_es(nb::module_ &main)
         "Two simple evolution strategies, as baselines.\n\n"
         "OnePlusOneES is a (1+1)-ES with a success rule, MuCommaLambdaES a (mu, lambda)-ES with "
         "self-adapted coordinate-wise step sizes. Of the Modules they use only the sampler "
-        "(sampler, sample_transformation, orthogonal) and bound_correction, with the fixed box "
-        "[-5, 5]^d. mirrored samples no pairs here (ModularCMAES forms its mirrored pairs in the "
-        "mutation step, #75); with orthogonal it only changes how the samples are grouped into "
-        "orthogonal blocks. They draw from the global random generator (set_seed).");
+        "(sampler, sample_transformation, orthogonal, mirrored) and bound_correction, with the "
+        "fixed box [-5, 5]^d. With mirrored (MIRRORED or PAIRWISE, which select no pairs here) "
+        "every second sample is the negation of the one before (sampling.Mirrored), as before "
+        "#162 (#202): the samples are drawn one at a time, so a pair can span two generations, "
+        "and in the (1+1)-ES the two samples of a pair are added to the parents of two steps. "
+        "With orthogonal the blocks hold the first sample of each pair. They draw from the "
+        "global random generator (set_seed).");
     using namespace es;
     nb::class_<OnePlusOneES>(
         m,

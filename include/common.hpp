@@ -91,15 +91,43 @@ Float cdf(const Float x);
  */
 Float ppf(const Float x);
 
+namespace sobol
+{
+//! The largest dimension of i8_sobol: the size of its table of direction numbers (Joe and Kuo's
+//! extension of Bratley and Fox, 1988, by Burkardt). Settings rejects SOBOL above it (#199)
+inline constexpr int max_dim = 1111;
+//! The number of bits of the points (MAXCOL of i8_sobol)
+inline constexpr int log_max = 62;
+
+/**
+ * The state of the Sobol sequence of i8_sobol: its tables, which were function statics shared by
+ * every sampler of the process (#200). About 560 kB: create it on the heap. A new state starts
+ * as the statics did at the first call of the process, so the points are the same.
+ */
+struct State
+{
+    int dim_num_save = 0;
+    bool initialized = false;
+    long long int lastq[max_dim] = {};
+    long long int maxcol = 0;
+    Float recipd = 0;
+    long long int seed_save = -1;
+    long long int v[max_dim][log_max] = {};
+};
+} // namespace sobol
+
 /**
  * @brief Generate a sobol sequence using 8 byte integer numbers.
  * see: sobol.cpp
  *
- * @param dim_num  The dimension of the generated vector
+ * @param dim_num  The dimension of the generated vector, 1 to sobol::max_dim; otherwise
+ * std::invalid_argument (it ended the process, #199)
  * @param seed The current seed of the sobol sequence
  * @param quasi the vector of random numbers in which to place the output
+ * @param state the tables of the sequence (#200); a call continues the sequence of the calls
+ * before it with the same state
  */
-void i8_sobol(int dim_num, long long int *seed, Float quasi[]);
+void i8_sobol(int dim_num, long long int *seed, Float quasi[], sobol::State &state);
 
 struct Solution
 {
@@ -155,8 +183,18 @@ struct MetricCopy
 namespace utils
 {
 /**
+ * Whether the objective value a is better than b: a < b, with NaN worse than every number (+inf
+ * included), as the sorts put NaN last. A strict weak ordering, unlike < with NaN, whose sorts are
+ * undefined behaviour (#208). The same as a < b when neither is NaN.
+ */
+inline bool better(const Float a, const Float b)
+{
+    return std::isnan(b) ? !std::isnan(a) : a < b;
+}
+
+/**
  * @brief Sort an array of indexes idx inplace based
- * based on comparing values in v using std::stable_sort
+ * based on comparing values in v using std::stable_sort, NaN last (better(), #208)
  *
  * @param v Vector
  * @param idx std::vector<size_t>

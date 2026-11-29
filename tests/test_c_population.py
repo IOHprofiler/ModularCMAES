@@ -39,6 +39,13 @@ class TestPopulation(unittest.TestCase):
         np.testing.assert_array_equal(pop.X[0], X[0][[4, 7, 2, 5, 0, 3, 1, 6]])
         self.assertTrue(np.isnan(pop.f[-2:]).all())
 
+    def test_n_finite_counts_neither_inf_nor_nan(self):
+        # #208: n_finite counted every f but +inf, NaN too
+        f = np.array([3.0, np.nan, np.inf, -np.inf, 1.0, np.nan])
+        X = np.zeros((2, len(f)))
+        pop = Population(X, X.copy(), X.copy(), f, np.ones_like(X))
+        self.assertEqual(pop.n_finite, 3)
+
     def test_resize_keeps_capacity(self):
         self.pop.resize_cols(3)
         self.assertEqual(self.pop.n, 3)

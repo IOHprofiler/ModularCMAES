@@ -92,6 +92,17 @@ Vector BoundCorrection::correct_x(const Vector &xi,
     return saturated.select(xi.cwiseMax(settings.lb).cwiseMin(settings.ub), x);
 }
 
+Vector Resample::correct_x(const Vector &xi,
+                           const Mask &oob,
+                           const Float /*sigma*/,
+                           const parameters::Settings &settings)
+{
+    // A sample hits a coordinate of width 0 with probability 0: it is saturated, as correct_x
+    // saturates it for the other methods (#133, #201); the other coordinates are sampled again
+    const Mask fixed = oob && (settings.db.array() == 0.0);
+    return fixed.select(settings.lb, xi);
+}
+
 Vector COTN::correct_finite(const Vector &xi,
                             const Mask &oob,
                             const Float sigma,

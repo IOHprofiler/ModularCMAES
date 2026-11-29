@@ -19,7 +19,7 @@ the [overview page](index.md#one-generation-end-to-end).
 
 | step | what happens | what it calls |
 |---|---|---|
-| **BEGIN** | Checks the stop conditions; when one holds, the run ends and its center of mass is queued (next END). Otherwise the last population becomes `old_pop`; when a restart criterion is met, the run ends and its center of mass is queued (next RESTART). Otherwise next SAMPLE. | `stop_flags`, `Parameters::begin_generation`, `restart::Strategy::update`, `Parameters::end_run` |
+| **BEGIN** | Checks the stop conditions; when one holds, the run ends and its center of mass is queued (next END), or, when it has ended already (the optimizer has stopped), throws `std::runtime_error` (#204). Otherwise the last population becomes `old_pop`; when a restart criterion is met, the run ends and its center of mass is queued (next RESTART). Otherwise next SAMPLE. | `stop_flags`, `Parameters::begin_generation`, `restart::Strategy::update`, `Parameters::end_run` |
 | **END** | The center of mass has its value: the optimizer has stopped (`ended`). | |
 | **RESTART** | Queues the hill-valley points of the repelling archive, one at a time; then starts the new run. | `Repelling::has_query`, `query_point`; `Parameters::finish_restart` |
 | **SAMPLE** | Starts the population, samples and queues its first batch, then TPA's points. | `mutation::Strategy::begin_population`, `sample_batch_from`, `n_extra_points_due`, `extra_points` |
@@ -31,9 +31,13 @@ The details:
 
 * **BEGIN.** The stop conditions (`stop_flags()`) are the target, `max_generations`, a restart
   criterion with `restart_strategy` STOP, and the budget (below); the run ends only once
-  (`ended`). The swap of `pop` and `old_pop` is a swap of the buffers, no copy. At a restart the
-  restart strategy gives the step size of the new run (IPOP and BIPOP also set λ and μ), and
-  `Parameters::begin_restart` ends the run.
+  (`ended`). Once it has ended, BEGIN throws `std::runtime_error` with `stopped_message()` (which
+  stop, which limit to raise): `ask()` raises it, and `step()` and `mutate()` check
+  `break_conditions()` first and evaluate nothing (#204). When the stop no longer holds (the
+  budget, `max_generations` or `target` of `p->settings` was changed), BEGIN clears `ended` and
+  the run continues from the state of the stop. The swap of `pop` and `old_pop` is a swap of the
+  buffers, no copy. At a restart the restart strategy gives the step size of the new run (IPOP and
+  BIPOP also set λ and μ), and `Parameters::begin_restart` ends the run.
 * **END.** `dispatch` passed the value to `Parameters::tell_center_of_mass`, which records the run
   in `stats.centers`; `break_conditions()` now holds, and `advance()` returns `true`.
 * **RESTART.** The center's value started the update of the repelling archive
@@ -122,8 +126,11 @@ sequenceDiagram
 
 ### The budget
 
-A run does not exceed its budget, as long as the caller stops when `break_conditions()` holds, as
-`run()` does (what `ask()` and `step()` do after the stop is the subject of #204). The checks
+A run does not exceed its budget: once `break_conditions()` holds, `ask()` raises, and `step()`,
+`mutate()` and `run()` evaluate nothing (#204). Only a budget lowered during a run can be
+exceeded: by the rest of the running generation and the center of mass that ends the run (d = 4,
+λ = 8, the budget lowered to the evaluations + 3 between `ask()` and `tell()`: 24 evaluations, and
+25 with the center). The checks
 reserve, besides λ, two kinds of points: the points that a generation evaluates besides its
 population, at most (`Parameters::reserved_points()`, which is `mutation->n_extra_points()`: TPA's
 two), and one evaluation for the center of mass that ends the run. TPA's points are reserved in
@@ -268,8 +275,9 @@ When every driver differs, the change altered the results: see [The test tiers](
 
 Two causes:
 
-* **The caller went on after the stop**: `ask()` or `step()` after `break_conditions()` holds runs
-  another generation (#204).
+* **The budget was lowered during a run**: the rest of the running generation and the final
+  center of mass are still evaluated. (Since #204, `ask()` raises and `step()` evaluates nothing
+  once `break_conditions()` holds.)
 * **A module's points that the budget checks do not reserve**: a fixed number that is not in
   `reserved_points()` (and the check of the first generation in `Settings::require_consistent`), or
   a variable number without a check of `restart_fits()`.

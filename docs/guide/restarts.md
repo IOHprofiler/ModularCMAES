@@ -29,7 +29,7 @@ flowchart TD
 | `restart_strategy` | when a criterion holds |
 |---|---|
 | `NONE` | nothing happens; the run continues until the budget is used (default). Only `UnableToAdapt`, a matrix that cannot be updated, restarts it, with the same λ |
-| `STOP` | the run ends, and the optimizer stops (`stop_conditions()`, then `break_conditions()`) |
+| `STOP` | the run ends, and the optimizer stops (`stop_conditions()`, then `break_conditions()`). Setting `es.p.settings.modules.restart_strategy` to `RESTART` afterwards continues it with a restart, which evaluates the run's center of mass again and records the run a second time in `stats.centers` and `stats.solutions`. Switched to `IPOP` or `BIPOP` in place, it restarts without growing λ: the restart strategy was built for `STOP` |
 | `RESTART` | restart with the same λ |
 | `IPOP` | restart with λ doubled, up to 2⁹ λ₀ (Auger & Hansen 2005) |
 | `BIPOP` | alternate between a regime of large populations (doubling, up to 2⁹ λ₀ as IPOP) and one of small populations with a random size between λ₀ and the latest large one: each restart uses the regime that has used fewer evaluations so far (Hansen 2009; the population sizes as pycma's `fmin`) |
@@ -149,7 +149,9 @@ avoids spending restarts on optima that are already known.
 
 * `repelling_type`: `NONE` (default), `COVERAGE` (the size of the taboo regions follows the
   fraction of the space covered) or `ADAPTIVE` (the size adapts to the rate of rejected samples;
-  experimental, see below).
+  experimental, see below). It replaces the bool `repelling_restart` of 1.2.0, which still works
+  with a `DeprecationWarning`: `True` sets `COVERAGE`, the repelling of 1.2.0 (with a coverage of
+  2 instead of 20, and the radius below), `False` sets `NONE`.
 * `repelling_metric`: the distance to a taboo point: `CURRENT` (default: in the metric of the
   current covariance matrix, the Mahalanobis distance of the paper's Eq. (8), as in the releases
   1.0.8 to 1.2), `EUCLIDEAN` (the default of the development branch from July 2026 to #158, in no

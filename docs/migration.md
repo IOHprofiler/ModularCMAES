@@ -7,16 +7,17 @@ implementation, and makes it the top-level package.
 ## From the C++ version (`modcma.c_maes`)
 
 The user-facing API of `modcma.c_maes` (`Settings`, `ModularCMAES`, `fmin`, the options of
-`Modules`, the top-level functions) is the same (it is checked against a dump of the 1.x API), and
-the same names are now also available as `modcma.ModularCMAES`, `modcma.Settings`, ... What is new is
+`Modules`, the top-level functions) is the same (it is checked against a dump of the 1.2.0 release
+from PyPI), and the same names are now also available as `modcma.ModularCMAES`, `modcma.Settings`,
+... What is new is
 additive: [ask–tell](getting-started/ask-tell.md), vectorized objectives, `Settings(seed=...)`,
 `fast_sampling`, LAPACK in high dimension, presets (`modcma.preset`), warm starting
 (`Settings(C0=...)`, `modcma.warm_start`), [gradient injection](guide/gradients.md),
 [saving and resuming a run](guide/checkpointing.md) with `pickle`, and the record of every run in
 `es.p.stats.centers`; see the [changelog](changelog.md).
 
-The exceptions are `c_maes.utils`, a few misspelled names, the derived fields of `Settings`, the
-values that `Settings` now rejects, and the `x0` of `fmin`:
+The exceptions are `c_maes.utils`, a few misspelled names, `Modules.repelling_restart`, the
+derived fields of `Settings`, the values that `Settings` now rejects, and the `x0` of `fmin`:
 
 | 1.x | 2.0 |
 |---|---|
@@ -27,7 +28,8 @@ values that `Settings` now rejects, and the `x0` of `fmin`:
 | `selection.Elitsm`, `selection.NoElitsm`, `Strategy.elitsm` | `selection.Elitism`, `selection.NoElitism`, `Strategy.elitism` (the old names still work, with a `DeprecationWarning`) |
 | `repelling.euclidian`, `repelling.mahanolobis` | `repelling.euclidean`, `repelling.mahalanobis` (likewise) |
 | `Adaptation.adapt_evolution_paths_innner` | `Adaptation.adapt_evolution_paths_inner` (likewise) |
-| `SequentialSelection(mirror, seq_cuttoff_factor=...)` | `seq_cutoff_factor=` (likewise) |
+| `SequentialSelection(mirror, mu, seq_cuttoff_factor=...)` (internal) | `SequentialSelection(mirror, seq_cutoff_factor=...)`: `mu` is an argument of `break_conditions`, and the factor is keyword-only, so the old positional `mu` raises `TypeError`; `seq_cuttoff_factor=` still works, with a `DeprecationWarning` |
+| `Modules.repelling_restart = True` / `False`, also in `settings_from_dict` and `fmin` | `Modules.repelling_type = RepellingType.COVERAGE` / `NONE` (the old name still works, with a `DeprecationWarning`) |
 | `AdaptiveRepelling.target_rejection_rate`, `local_target_rejection_rate` | deprecated: they never had an effect |
 | `Settings(mu0=m, lambda0=l)` with m > l: µ = l // 2 | `ValueError` naming both (a (1+1)-ES, `lambda0=1`, still uses µ = 1) |
 | `Settings(target=nan)`: never stops | `ValueError` |

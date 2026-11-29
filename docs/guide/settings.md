@@ -92,6 +92,10 @@ The values actually used (after defaults and [adjustments](modules.md#combinatio
 are on the optimizer: `es.p.settings` for the settings and modules, `es.p.lamb` and `es.p.mu` for the
 current population size (it changes with IPOP and BIPOP), `es.p.weights` for the recombination
 weights and the learning rates (`es.p.weights.c1`, `.cmu`, `.cc`, `.cs`, `.damps`, `.mueff`).
+Setting `es.p.mu` or `es.p.lamb` between generations resizes the population
+(`es.p.resize_population(mu, lamb)`), so the weights follow; 1 ≤ µ ≤ λ, otherwise `ValueError`.
+Until the next restart; the restart criteria keep the windows of the λ the run started with, and a
+restart that changes λ (IPOP, BIPOP) sets µ to the default of the new λ.
 
 The full list, with the formulas of the defaults, is in the [reference](../reference/parameters.md).
 

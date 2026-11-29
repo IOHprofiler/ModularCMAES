@@ -48,7 +48,7 @@ class BaseSampler(enum.Enum):
 
     SOBOL = 1
     """
-    Points of the Sobol sequence (Sobol' 1967). A cache of points (see `constants.cache_max_doubles`) is computed when the sampler is created and drawn in a random order, which repeats after all of them: N = max(128, the largest power of 2 <= 2e6 / d) points with the default constants; at d = 1000, N = 1024: after 42 generations of the default lambda = 24. Only for d <= 1111, the size of the table of direction numbers: with a larger d, creating the sampler ends the process.
+    Points of the Sobol sequence (Sobol' 1967). A cache of points (see `constants.cache_max_doubles`) is computed when the sampler is created and drawn in a random order, which repeats after all of them: N = max(128, the largest power of 2 <= 2e6 / d) points with the default constants; at d = 1000, N = 1024: after 42 generations of the default lambda = 24. Only for d <= 1111, the size of the table of direction numbers: Settings rejects a larger d (ValueError, #199). Each sampler computes its points with tables of its own: two optimizers, also in two threads, do not interfere (#200).
     """
 
     HALTON = 2
@@ -179,7 +179,7 @@ class CorrectionMethod(enum.Enum):
 
     The bounds are `Settings.lb` and `Settings.ub` (default [-5, 5] in every coordinate). The methods other than RESAMPLE move each coordinate that is out of bounds into [lb, ub]; the mutation vector of the sample is then recomputed from the corrected point, so the adaptation learns from the point that was evaluated. The methods are those of Caraffini, Kononova & Corne (2019), "Infeasibility and structural bias in differential evolution".
 
-    Bounds may be infinite; each coordinate and each side is corrected separately, and an infinite bound is never crossed. MIRROR, COTN, UNIFORM_RESAMPLE and TOROIDAL need the width ub - lb: in a coordinate with one infinite bound they set a coordinate that crosses the finite bound to that bound, as SATURATE does. A fixed coordinate (lb = ub) is set to that value by every method but NONE and RESAMPLE.
+    Bounds may be infinite; each coordinate and each side is corrected separately, and an infinite bound is never crossed. MIRROR, COTN, UNIFORM_RESAMPLE and TOROIDAL need the width ub - lb: in a coordinate with one infinite bound they set a coordinate that crosses the finite bound to that bound, as SATURATE does. A fixed coordinate (lb = ub) is set to that value by every method but NONE; RESAMPLE samples a point again only for the other coordinates (#201).
     """
 
     NONE = 0

@@ -1,4 +1,5 @@
 import math
+import threading
 import unittest
 
 import numpy as np
@@ -278,6 +279,63 @@ class TestPortableRandomness(unittest.TestCase):
             if n >= 100:
                 # not a constant stride (before #116, every power of 2 was)
                 self.assertGreater(len(set(np.diff(values[:64]) % n)), 2)
+
+
+class TestSobolSequence(unittest.TestCase):
+    """The Sobol sequence: its dimension limit (#199) and the state of each sampler (#200)"""
+
+    def test_a_dimension_above_the_table_raises(self):
+        # The table of direction numbers has 1111 dimensions; above, the process ended (exit(1))
+        with self.assertRaisesRegex(ValueError, "at most d = 1111"):
+            settings_from_dict(1112, sampler="SOBOL")
+        settings = Settings(1200)
+        settings.modules.sampler = cmaescpp.options.BaseSampler.SOBOL  # not checked in place
+        with self.assertRaisesRegex(ValueError, "at most d = 1111"):
+            ModularCMAES(settings)
+        with self.assertRaisesRegex(ValueError, "between 1 and 1111"):
+            sampling.Sobol(1112)
+        with self.assertRaisesRegex(ValueError, "between 1 and 1111"):
+            cmaescpp._internal.i8_sobol(0, 2, np.zeros(1))
+        self.assertEqual(ModularCMAES(settings_from_dict(1111, sampler="SOBOL")).ask().shape[1],
+                         1111)
+
+    @staticmethod
+    def first_generation(d):
+        es = ModularCMAES(settings_from_dict(d, sampler="SOBOL", seed=d, lambda0=6))
+        return es.ask().copy()
+
+    def test_samplers_of_two_dimensions(self):
+        # Each sampler has the tables of its own sequence: created alternately, the samplers give
+        # the points they give alone
+        alone = {d: self.first_generation(d) for d in (20, 31)}
+        for d in (20, 31, 20, 31, 31, 20):
+            np.testing.assert_array_equal(self.first_generation(d), alone[d])
+        q = np.zeros(3)
+        cmaescpp._internal.i8_sobol(3, 5, q)
+        # point 5, as scipy.stats.qmc.Sobol(3, scramble=False)
+        np.testing.assert_array_equal(q, [0.875, 0.875, 0.125])
+
+    def test_samplers_in_threads(self):
+        # The tables were function statics, shared by every sampler: optimizers created at once
+        # in threads raced on them. This bites only on the free-threaded build (CI's 3.14t job;
+        # 3 of 3 runs failed on master there): with the GIL the constructors do not overlap
+        dims = [20 + k for k in range(8)]
+        alone = {d: self.first_generation(d) for d in dims}
+        results = {}
+        barrier = threading.Barrier(len(dims))
+
+        def work(d):
+            barrier.wait()
+            results[d] = [self.first_generation(d) for _ in range(3)]
+
+        threads = [threading.Thread(target=work, args=(d,)) for d in dims]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        for d in dims:
+            for X in results[d]:
+                np.testing.assert_array_equal(X, alone[d])
 
 
 if __name__ == "__main__":
