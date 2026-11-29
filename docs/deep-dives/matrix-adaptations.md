@@ -48,9 +48,8 @@ too ([compatibility](../guide/compatibility.md)).
   (`CMA_active=True`) include it.
 * cs is the tutorial's; pycma has d + µ_eff + 3 in the denominator and caps cs at 1/2 (modcma 1.1
   and 1.2 had pycma's formula without the cap).
-* pycma, as the tutorial's 2023 revision, adds 1/4 to the numerator of cµ (0.0236 against
-  modcma's 0.0202 at d = 10). pycma also scales c1 for small λ and tests h_σ with the squared path
-  length.
+* cµ has the 1/4 of the tutorial's 2023 revision, as pycma (0.0236 at d = 10; 0.0202 before
+  #205). pycma also scales c1 for small λ and tests h_σ with the squared path length.
 * h_σ's bias correction, 1 − (1 − cs)^(2(g+1)), counts the generations g of the current run, as
   Hansen (2016) and pycma. Before 2.0 it counted evaluations/λ over all runs, so after a restart
   the correction was already about 1.
@@ -232,7 +231,7 @@ damps; the active update is off. The same as pycma with `CMA_on=False`, but for 
 
 | matrix adaptation | named after | closest configuration | main remaining differences |
 |---|---|---|---|
-| `COVARIANCE` | CMA-ES (Hansen 2016, pycma) | `active=True` | pycma's cs (+ 3, capped at 1/2), cµ offset and h_σ form |
+| `COVARIANCE` | CMA-ES (Hansen 2016, pycma) | `active=True` | pycma's cs (+ 3, capped at 1/2), c1 for small λ and h_σ form |
 | `COVARIANCE_NO_EIGV` | (none) | with a step-size rule other than CSA, or λ = 1 | rotated step-size path |
 | `SEPARABLE` | sep-CMA-ES (Ros & Hansen 2008) | defaults | c1 and cµ are pycma's separable rates, not checked against Ros & Hansen; cc is the full update's (pycma: its own cc_sep) |
 | `MATRIX` | MA-ES (Beyer & Sendhoff 2017) | defaults | CMA-ES learning rates; h_σ with a rule other than CSA |

@@ -7,10 +7,10 @@
   default µ = ⌊λ/4⌋ of `SA` and `CMSA`) the weights of a population of 2µ, ln(µ + ½) − ln i, as
   pycma with `CMA_mu` (#73): the µ negative ones go to the worst ranks, with 0 for the ranks in
   between when λ > 2µ, and only the last λ − µ of them when λ < 2µ (the scaling below is that of
-  all µ). They agree with pycma 4.6.0's `RecombinationWeights` to 2e-16 for (µ, λ) = (3, 10),
-  (6, 10), (5, 10), (2, 20), the negative ones before the scaling below, which depends on c1 and cµ
-  (pycma's cµ is larger, [matrix adaptations](matrix-adaptations.md#covariance-cma-es)). Before, the
-  weights came from
+  all µ). They agree with pycma 4.6.0's weights (`CMA_active=True`) to 2.2e-16 for (µ, λ) =
+  (3, 10), (6, 10), (5, 10), (2, 20) at d = 5, 10 and 20, the negative ones also after the scaling
+  below, which depends on c1 and cµ: since #205 both are pycma's for λ ≥ 6
+  ([matrix adaptations](matrix-adaptations.md#covariance-cma-es)). Before, the weights came from
   ln((λ + 1)/⌊λ/µ⌋) − ln i, and for µ > λ/2 some of the "negative" weights were positive.
 * `EQUAL`: 1/µ (intermediate recombination); the negative ones −1/µ.
 * `EXPONENTIAL`: wᵢ = 2⁻ⁱ + 1/(µ 2^µ), summing to 1 (the framework paper).

@@ -58,9 +58,16 @@ Python tests (`test_c_*.py`) against each wheel. A separate job builds the sdist
 GitHub release, the job `upload_pypi` uploads them with trusted publishing (OIDC, the environment
 `pypi`, `id-token: write`): no token is stored.
 
-The workflow is paused during the 2.0 development (#154): it runs only on a release and by hand.
-The triggers for pull requests and master are commented out in the file, and the release enables
-them again.
+Triggers: a pull request or a push to master that changes what the wheels contain or test
+(`bindings/`, `include/`, `src/`, `CMakeLists.txt`, `pyproject.toml`, `external/` (the vendored
+Eigen), `modcma/`, `tests/test_c_*.py`, `tools/` or the workflow), a published release, and a run
+by hand. A new wheel test is covered: #130 added `tests/test_c_variant_count.py`, which needed
+`tools/` and broke the wheel tests on every platform. `tools/` itself is only a precaution: the
+wheel tests copy `tests/` alone, so they never read it. A pull request
+builds on Linux and Windows only (macOS runners queue for a long time; check macOS locally);
+master, a release and a run by hand build on all six platforms. A new push to a pull request
+cancels the run it supersedes. The pull request and push triggers were paused during the 2.0
+development (#154) and enabled again for the release.
 
 ### The documentation site
 
@@ -102,10 +109,10 @@ The checklist is issue #93. Its steps, in order:
 1. Every issue with Release 2.0.0 on the board is closed, and the `decision` items are decided.
 2. The three golden fixtures are regenerated after the last change of results.
 3. The statistical tier against 1.2.0; `docs/performance.md` measured again.
-4. `CHANGELOG.md` gets the date; the citation points to the journal version (`CITATION.cff`,
-   `docs/citing.md`, the docstrings).
-5. The triggers of `python-publish.yml` are enabled again, and a run by hand on master passes on
-   every platform.
+4. `CHANGELOG.md` gets the date; the citation points to the journal version if there is one
+   (`CITATION.cff`, `docs/citing.md`, `README.md`, the docstrings), else to the arXiv version.
+5. The triggers of `python-publish.yml` are enabled again, and a run on master passes on every
+   platform, macOS included: the run of the push that enables them, or a run by hand.
 6. A GitHub release, which builds the wheels and uploads them to PyPI.
 7. Read the Docs: `stable` points to 2.0.0. Then the announcement.
 
@@ -134,5 +141,6 @@ board's fields are also readable with REST: `gh api orgs/IOHprofiler/projectsV2/
 ### The wheels fail
 
 The wheel tests run from a copy of `tests/` without the rest of the repository, so a test that
-needs a file outside `tests/` (`tools/`, `docs/`) must skip when the file is not there. Run the
-workflow by hand on the branch before the release.
+needs a file outside `tests/` (`tools/`, `docs/`) must skip when the file is not there. The
+paths of the triggers leave out the other files of `tests/` (`golden.py`, `api_dump.py`, the
+fixtures): for a pull request that changes only those, run the workflow by hand on the branch.
