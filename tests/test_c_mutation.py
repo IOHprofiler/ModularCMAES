@@ -226,7 +226,7 @@ class TestSequentialSelection(unittest.TestCase):
     was mu + 1, and 2 mu + 2 with PAIRWISE)."""
 
     def first_possible_stop(self, mirror, mu, factor=1.0, lam=40):
-        sq = mutation.SequentialSelection(mirror, factor)
+        sq = mutation.SequentialSelection(mirror, seq_cutoff_factor=factor)
         for i in range(lam):
             if sq.break_conditions(i, 0.0, 1.0, mirror, mu):
                 return i + 1  # the number of evaluated points
