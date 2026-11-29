@@ -33,7 +33,7 @@ derived fields of `Settings`, the values that `Settings` now rejects, and the `x
 | `AdaptiveRepelling.target_rejection_rate`, `local_target_rejection_rate` | deprecated: they never had an effect |
 | `Settings(mu0=m, lambda0=l)` with m > l: µ = l // 2 | `ValueError` naming both (a (1+1)-ES, `lambda0=1`, still uses µ = 1) |
 | `Settings(target=nan)`: never stops | `ValueError` |
-| other invalid values were accepted, or crashed the process later: `lambda0=0`, `mu0=0`, `sigma0` ≤ 0, `x0`, `lb` or `ub` of the wrong length, `lb` above `ub`, a NaN bound, a budget below one generation, `max_generations=0`, learning rates out of range (`cs=3`, `damps=-1`, `c1=0.6` with `cmu=0.6`) | `ValueError` naming the field, from the constructor. A setter checks its own field; the checks between fields (`lb` above `ub`, the budget against the first generation, `c1 + cmu`) run in the constructor and when an optimizer is created ([settings](guide/settings.md#changing-the-settings)) |
+| other invalid values were accepted, or crashed the process later: `lambda0=0`, `mu0=0`, `sigma0` ≤ 0, `x0`, `lb` or `ub` of the wrong length, `lb` above `ub`, a NaN bound, a budget below one generation, `max_generations=0`, `sampler=SOBOL` with d > 1111 (it ended the process), learning rates out of range (`cs=3`, `damps=-1`, `c1=0.6` with `cmu=0.6`) | `ValueError` naming the field, from the constructor. A setter checks its own field; the checks between fields (`lb` above `ub`, the budget against the first generation, `c1 + cmu`) run in the constructor and when an optimizer is created ([settings](guide/settings.md#changing-the-settings)) |
 | `fmin(func, x0, ...)` used only the length of `x0` and started at the origin | starts at `x0` |
 | setting `Settings.db`, `center`, `diameter` or `has_bounds` | read-only: they are derived from `lb` and `ub`, which recompute them; set those (and `x0` for the starting point) |
 
@@ -51,8 +51,240 @@ LAPACK, which changes the last bits; these differences are statistically indisti
 BBOB functions. Results also change where a bug was fixed (integer variables, the active update,
 restart criteria, ...) and where a module now follows its source (elitism is (µ + λ) selection;
 MSR, PSR, SR, TPA's test points, CSA's learning rate, the xNES rates, BIPOP's population sizes,
-...; the [changelog](changelog.md) lists each with its effect). Pin `modcma<2` to reproduce old
-results exactly.
+...; the [changelog](changelog.md) lists each with its effect; how much the results change:
+[compared with 1.2.0](#results-compared-with-120)). Pin `modcma<2` to reproduce old results
+exactly.
+
+## Results compared with 1.2.0
+
+How much the fixes and the modules that now follow their sources change the results, on the BBOB
+grid of the statistical tier ([the test tiers](maintainers/testing.md#the-statistical-tier)):
+
+| | |
+|---|---|
+| Problems | BBOB f1, f2, f8, f10, f12, f15, f21 (sphere, ellipsoid, Rosenbrock, rotated ellipsoid, bent cigar, rotated Rastrigin, Gallagher's 101 peaks), instance 1, d = 5 and 20, from ioh 0.4.2 |
+| Runs | 25 seeds per cell, a budget of 3000·d evaluations, a target 1e-8 above the optimum, the box [−5, 5]^d (±4 for the TPA configurations with a bound correction), no `x0`, the default `sigma0` |
+| Configurations | 111 of the 122 configurations of `tests/statistical.py`: those whose options exist in 1.2.0, by name; `repelling_type=COVERAGE` runs as 1.2.0's `repelling_restart=True`. Left out: the `UTILITY` weights, `TPA_INPLACE`, `ADAPTIVE` repelling and a run limit `max_iter`, which 1.2.0 resets at every restart |
+| Builds | modcma 1.2.0 (the wheel from PyPI) and 2.0.0 (commit f96b40b), each in its own venv with Python 3.12.14 and numpy 2.5.5; macOS 27, Apple M5; 2026-11-29 |
+
+**In short.** Of the 38,850 runs of each version, 1.2.0 reached the target in 21,204 and 2.0 in
+24,832. Per cell, 2.0 solves more runs in 163 of the 1554 cells and fewer in 9 (Fisher's exact
+test, p < 0.01). Of the 111 configurations, 54 solve within 5 runs (of 350) of what they solved in
+1.2.0, 47 more than 5 runs more, and 10 more than 5 runs fewer. On the 643 cells that both versions
+solve in every run, 2.0 needs within 10 % of the evaluations of 1.2.0 (the median of the cell) in
+452 cells, fewer in 133 and more in 58 (median ratio 0.98).
+
+Runs that reached the target, of 25, 1.2.0 → 2.0, for the default, the configurations of one
+module, and two combinations; in bold where the counts differ with p < 0.01:
+
+| configuration | f1 d5 | f1 d20 | f2 d5 | f2 d20 | f8 d5 | f8 d20 | f10 d5 | f10 d20 | f12 d5 | f12 d20 | f15 d5 | f15 d20 | f21 d5 | f21 d20 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `default` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 21 → 24 | 23 → 22 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 1 → 1 | 5 → 6 |
+| `active` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 23 → 23 | 23 → 20 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 25 | 0 → 0 | 0 → 0 | 1 → 3 | 6 → 6 |
+| `elitist` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 19 → 20 | 22 → 19 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 2 → 3 | 5 → 6 |
+| `matrix` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 23 | 22 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 2 → 2 | 8 → 6 |
+| `cholesky` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 25 | 22 → 22 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 2 → 2 | 7 → 6 |
+| `separable` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 1 → 1 | 6 → 7 |
+| `cmsa` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 19 → 19 | 21 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 1 → 0 | 0 → 0 | 0 → 0 | 2 → 2 | 2 → 5 |
+| `natural_gradient` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 21 | 23 → 22 | 25 → 25 | 25 → 25 | 25 → 25 | 9 → 12 | 0 → 0 | 0 → 0 | 1 → 1 | 9 → 5 |
+| `bipop` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 3 → 4 | 0 → 0 | 3 → 1 | 20 → 20 |
+| `mirrored_pairwise` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 22 → 24 | 25 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 1 → 0 | 0 → 0 | 1 → 1 | 6 → 6 |
+| `orthogonal` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 18 → 23 | 23 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 4 → 1 | 5 → 7 |
+| `ipop` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 14 → 11 | 0 → 0 | 1 → 3 | 20 → 21 |
+| `msr` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 24 | 25 → 20 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 22 | 0 → 0 | 0 → 0 | 3 → 4 | 5 → 5 |
+| `psr` | **4 → 25** | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 19** | **0 → 21** | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 15** | 0 → 0 | 0 → 0 | 0 → 3 | 0 → 6 |
+| `sr` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 24 | 23 → 24 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 23 | 0 → 0 | 0 → 0 | 1 → 2 | 2 → 2 |
+| `one_plus_one` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 17 → 18 | 20 → 21 | 25 → 25 | 25 → 25 | 25 → 25 | 19 → 23 | 0 → 0 | 0 → 0 | 0 → 1 | 1 → 4 |
+| `sequential` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 22 → 23 | 21 → 22 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 3 → 2 | 3 → 3 |
+| `tpa` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 23 → 21 | 21 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 25 | 0 → 0 | 0 → 0 | 2 → 1 | 0 → 3 |
+| `tpa_elitist` | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 20** | **0 → 20** | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 24** | 0 → 0 | 0 → 0 | 0 → 2 | 0 → 6 |
+| `threshold` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 24 | 21 → 24 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 5 → 2 | 6 → 2 |
+| `xnes` | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | **0 → 20** | 0 → 0 | 25 → 25 | 0 → 0 | **0 → 10** | 0 → 0 | 0 → 0 | 0 → 0 | 3 → 2 | 4 → 8 |
+| `mirrored` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 22 → 24 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 2 → 1 | 5 → 8 |
+| `halton` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 22 → 23 | 24 → 24 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 2 → 1 | 7 → 8 |
+| `sobol` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 24 | 22 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 1 → 3 | 6 → 4 |
+| `laplace` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 13 → 22 | 19 → 22 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 1 → 1 | 6 → 7 |
+| `sa` | 25 → 25 | **0 → 25** | 25 → 25 | 0 → 0 | 25 → 21 | 0 → 1 | **0 → 25** | 0 → 0 | **0 → 25** | 0 → 0 | 0 → 0 | 0 → 0 | 2 → 0 | 7 → 3 |
+| `elitist_active` | 25 → 25 | 25 → 25 | 19 → 25 | 25 → 25 | 14 → 19 | 20 → 20 | 20 → 25 | 25 → 25 | **4 → 25** | **0 → 25** | 0 → 0 | 0 → 0 | 2 → 1 | 8 → 6 |
+| `restart_coverage` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 2 → 1 | 0 → 0 | 17 → 19 | 24 → 25 |
+
+??? note "All 111 configurations"
+
+    | configuration | f1 d5 | f1 d20 | f2 d5 | f2 d20 | f8 d5 | f8 d20 | f10 d5 | f10 d20 | f12 d5 | f12 d20 | f15 d5 | f15 d20 | f21 d5 | f21 d20 |
+    |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+    | `default` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 21 → 24 | 23 → 22 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 1 → 1 | 5 → 6 |
+    | `active` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 23 → 23 | 23 → 20 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 25 | 0 → 0 | 0 → 0 | 1 → 3 | 6 → 6 |
+    | `elitist` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 19 → 20 | 22 → 19 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 2 → 3 | 5 → 6 |
+    | `matrix` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 23 | 22 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 2 → 2 | 8 → 6 |
+    | `cholesky` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 25 | 22 → 22 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 2 → 2 | 7 → 6 |
+    | `separable` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 1 → 1 | 6 → 7 |
+    | `cmsa` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 19 → 19 | 21 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 1 → 0 | 0 → 0 | 0 → 0 | 2 → 2 | 2 → 5 |
+    | `natural_gradient` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 21 | 23 → 22 | 25 → 25 | 25 → 25 | 25 → 25 | 9 → 12 | 0 → 0 | 0 → 0 | 1 → 1 | 9 → 5 |
+    | `no_eigv_active` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 23 | 23 → 21 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 1 → 2 | 6 → 6 |
+    | `matrix_elitist_active` | 25 → 25 | 25 → 25 | 19 → 25 | **6 → 25** | 19 → 24 | 24 → 20 | **18 → 25** | **16 → 25** | **0 → 25** | **0 → 25** | 0 → 0 | 0 → 0 | 1 → 7 | 5 → 6 |
+    | `ipop_uniform_center` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 24 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 13 → 12 | 0 → 0 | 8 → 3 | 15 → 17 |
+    | `bipop` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 3 → 4 | 0 → 0 | 3 → 1 | 20 → 20 |
+    | `tpa_mirrored_orthogonal` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 21 → 24 | 24 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 25 | 0 → 0 | 0 → 0 | 3 → 1 | 4 → 3 |
+    | `sequential_resample` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 22 | 22 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 3 → 3 | 4 → 5 |
+    | `exponential_weights_active` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 18 → 21 | 22 → 21 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 1 | 0 → 0 | 2 → 1 | 5 → 6 |
+    | `mirrored_pairwise` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 22 → 24 | 25 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 1 → 0 | 0 → 0 | 1 → 1 | 6 → 6 |
+    | `orthogonal` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 18 → 23 | 23 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 4 → 1 | 5 → 7 |
+    | `ipop` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 14 → 11 | 0 → 0 | 1 → 3 | 20 → 21 |
+    | `sequential_active` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 19 → 23 | 23 → 23 | 25 → 25 | 25 → 25 | 21 → 25 | 25 → 25 | 0 → 1 | 0 → 0 | 0 → 3 | 7 → 8 |
+    | `msr` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 24 | 25 → 20 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 22 | 0 → 0 | 0 → 0 | 3 → 4 | 5 → 5 |
+    | `psr` | **4 → 25** | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 19** | **0 → 21** | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 15** | 0 → 0 | 0 → 0 | 0 → 3 | 0 → 6 |
+    | `sr` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 24 | 23 → 24 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 23 | 0 → 0 | 0 → 0 | 1 → 2 | 2 → 2 |
+    | `one_plus_one` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 17 → 18 | 20 → 21 | 25 → 25 | 25 → 25 | 25 → 25 | 19 → 23 | 0 → 0 | 0 → 0 | 0 → 1 | 1 → 4 |
+    | `pairwise_active` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 24 | 22 → 24 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 2 → 1 | 6 → 5 |
+    | `elitist_sa_cmsa` | 25 → 25 | 25 → 25 | 25 → 25 | **16 → 0** | **10 → 21** | 0 → 3 | **0 → 25** | 0 → 0 | **0 → 25** | 0 → 3 | 0 → 0 | 0 → 0 | 1 → 1 | 6 → 4 |
+    | `sequential` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 22 → 23 | 21 → 22 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 3 → 2 | 3 → 3 |
+    | `sequential_mirrored` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 21 → 24 | 24 → 24 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 0 → 0 | 10 → 10 |
+    | `sequential_pairwise` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 23 → 22 | 23 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 1 → 2 | 5 → 6 |
+    | `sequential_mirrored_ipop` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 14 → 19 | 2 → 1 | 0 → 0 | 24 → 23 |
+    | `tpa` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 23 → 21 | 21 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 25 | 0 → 0 | 0 → 0 | 2 → 1 | 0 → 3 |
+    | `tpa_elitist` | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 20** | **0 → 20** | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 24** | 0 → 0 | 0 → 0 | 0 → 2 | 0 → 6 |
+    | `tpa_ipop` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 24 | 25 → 25 | 25 → 25 | 25 → 24 | 24 → 25 | 5 → 8 | 0 → 0 | 3 → 6 | 9 → 14 |
+    | `threshold` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 24 | 21 → 24 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 5 → 2 | 6 → 2 |
+    | `threshold_bipop` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 1 → 1 | 0 → 0 | 4 → 6 | 18 → 21 |
+    | `restart` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 24 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 12 → 14 | 24 → 24 |
+    | `ipop_msr` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 22 | **0 → 12** | 0 → 0 | 5 → 4 | 9 → 17 |
+    | `ipop_matrix` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 7 → 10 | 0 → 0 | 4 → 3 | **15 → 24** |
+    | `ipop_separable` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 10 → 7 | 0 → 0 | 1 → 2 | 22 → 22 |
+    | `ipop_cholesky` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 15 → 10 | 0 → 0 | 3 → 4 | 21 → 23 |
+    | `ipop_cmsa` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 21 → 23 | 25 → 25 | 25 → 25 | 24 → 23 | 1 → 0 | 5 → 8 | 0 → 0 | 6 → 9 | 21 → 24 |
+    | `ipop_natural_gradient` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 23 → 22 | 25 → 25 | 25 → 25 | 25 → 25 | 9 → 12 | 4 → 3 | 0 → 0 | 1 → 2 | 19 → 19 |
+    | `ipop_none` | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 6 → 4 | 0 → 0 | 2 → 1 | 18 → 20 |
+    | `natural_gradient_xnes` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 20 → 20 | **22 → 9** | 25 → 24 | 25 → 25 | 9 → 9 | 1 → 5 | 0 → 0 | 0 → 0 | 1 → 0 | 9 → 3 |
+    | `natural_gradient_lpxnes` | **0 → 25** | **0 → 25** | **0 → 15** | **0 → 25** | 0 → 5 | 0 → 0 | **0 → 21** | **0 → 25** | 0 → 0 | 0 → 1 | 0 → 0 | 0 → 0 | 1 → 0 | 0 → 3 |
+    | `natural_gradient_mxnes` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 23 → 19 | 25 → 21 | 25 → 25 | 25 → 25 | 25 → 21 | 17 → 14 | 0 → 0 | 0 → 0 | 1 → 3 | 9 → 5 |
+    | `xnes` | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | **0 → 20** | 0 → 0 | 25 → 25 | 0 → 0 | **0 → 10** | 0 → 0 | 0 → 0 | 0 → 0 | 3 → 2 | 4 → 8 |
+    | `lpxnes` | 25 → 25 | 25 → 25 | **25 → 15** | **0 → 22** | 25 → 19 | 0 → 4 | **0 → 17** | **0 → 20** | 0 → 4 | 0 → 5 | 0 → 0 | 0 → 0 | 2 → 1 | 3 → 4 |
+    | `lpxnes_ipop` | 25 → 25 | 25 → 25 | 25 → 24 | **0 → 22** | 25 → 24 | 0 → 4 | **0 → 25** | **0 → 20** | 0 → 2 | 0 → 5 | 3 → 9 | 0 → 0 | 2 → 2 | **3 → 15** |
+    | `mxnes_matrix` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 14 → 20 | 18 → 20 | 25 → 25 | 25 → 25 | 23 → 25 | 19 → 20 | 0 → 0 | 0 → 0 | 2 → 2 | 6 → 6 |
+    | `separable_active` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 1 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 1 → 2 | 6 → 6 |
+    | `ipop_separable_active` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 1 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 7 → 6 | 0 → 0 | 1 → 4 | 23 → 22 |
+    | `matrix_active` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 22 → 24 | 21 → 24 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 1 → 1 | 7 → 5 |
+    | `cholesky_active` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 22 → 23 | 21 → 22 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 1 → 1 | 6 → 6 |
+    | `cmsa_active` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 22 → 19 | 19 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 2 → 0 | 0 → 0 | 0 → 0 | 4 → 2 | 4 → 5 |
+    | `mu_low_active` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 20 → 24 | 23 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 1 → 3 | 6 → 7 |
+    | `mu_high_active` | **0 → 25** | 25 → 25 | **0 → 25** | **0 → 25** | **0 → 24** | **0 → 23** | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 25** | 0 → 0 | 0 → 0 | 0 → 0 | 8 → 6 |
+    | `matrix_elitist` | 25 → 25 | 25 → 25 | **1 → 25** | **0 → 25** | 15 → 20 | **0 → 19** | **4 → 25** | **0 → 25** | **0 → 25** | **0 → 24** | 0 → 0 | 0 → 0 | 2 → 2 | 6 → 6 |
+    | `bipop_pairwise` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 6 → 5 | 0 → 0 | 1 → 2 | 22 → 18 |
+    | `mirrored` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 22 → 24 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 2 → 1 | 5 → 8 |
+    | `mirrored_resample` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 23 → 20 | 24 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 1 | 0 → 0 | 2 → 1 | 5 → 3 |
+    | `pairwise_msr` | 25 → 25 | 25 → 25 | **0 → 25** | **0 → 25** | **0 → 23** | **0 → 24** | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 25** | 0 → 0 | 0 → 0 | 0 → 0 | 6 → 6 |
+    | `pairwise_psr` | **7 → 25** | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 21** | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 22** | 0 → 0 | 0 → 0 | 0 → 1 | **0 → 7** |
+    | `orthogonal_mirrored` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 19 → 25 | 21 → 22 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 3 → 0 | 11 → 5 |
+    | `orthogonal_pairwise` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 23 → 25 | 24 → 24 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 0 → 0 | 7 → 7 |
+    | `halton` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 22 → 23 | 24 → 24 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 2 → 1 | 7 → 8 |
+    | `sobol` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 24 | 22 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 1 → 3 | 6 → 4 |
+    | `scaled_uniform` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 23 → 23 | 23 → 21 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 4 → 0 | 6 → 7 |
+    | `laplace` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 13 → 22 | 19 → 22 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 1 → 1 | 6 → 7 |
+    | `logistic` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 21 → 22 | 24 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 2 → 1 | 7 → 10 |
+    | `double_weibull` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 19 → 22 | 22 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 3 → 1 | 7 → 5 |
+    | `ipop_mu0` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 25 | 11 → 8 | 0 → 0 | 3 → 2 | 22 → 22 |
+    | `bipop_mu0` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 25 | 2 → 3 | 0 → 0 | 7 → 5 | 23 → 16 |
+    | `ipop_sa` | 25 → 25 | **0 → 25** | 25 → 25 | 0 → 0 | 25 → 25 | 0 → 1 | **0 → 25** | 0 → 0 | **0 → 13** | 0 → 0 | 1 → 9 | 0 → 0 | 2 → 5 | **7 → 22** |
+    | `sa` | 25 → 25 | **0 → 25** | 25 → 25 | 0 → 0 | 25 → 21 | 0 → 1 | **0 → 25** | 0 → 0 | **0 → 25** | 0 → 0 | 0 → 0 | 0 → 0 | 2 → 0 | 7 → 3 |
+    | `sa_cmsa_equal` | 25 → 25 | **0 → 25** | 25 → 22 | 0 → 0 | **0 → 19** | 0 → 0 | **0 → 24** | 0 → 0 | **0 → 7** | 0 → 0 | 0 → 0 | 0 → 0 | 1 → 0 | 3 → 5 |
+    | `sa_elitist` | 25 → 25 | 25 → 25 | 25 → 25 | 2 → 0 | 22 → 20 | 0 → 2 | **0 → 25** | 0 → 0 | **0 → 24** | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 1 | 6 → 4 |
+    | `sample_sigma` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 23 → 21 | 25 → 22 | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 25** | 0 → 0 | 0 → 0 | 2 → 0 | 5 → 4 |
+    | `sample_sigma_tpa` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 21 → 19 | 23 → 23 | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 17** | 0 → 0 | 0 → 0 | 0 → 1 | 2 → 3 |
+    | `tpa_saturate` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 19 | 20 → 20 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 1 → 1 | 0 → 0 | 3 → 3 | 4 → 4 |
+    | `tpa_mirror` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 23 → 21 | 21 → 22 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 5 → 7 | 3 → 5 |
+    | `tpa_cotn` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 21 → 18 | 21 → 20 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 0 → 2 | 5 → 6 |
+    | `tpa_toroidal` | 25 → 25 | 25 → 25 | 25 → 25 | 15 → 19 | 19 → 22 | 20 → 19 | 21 → 22 | 0 → 0 | 14 → 20 | 7 → 7 | 0 → 0 | 0 → 0 | 2 → 0 | 9 → 7 |
+    | `tpa_uniform_resample` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 19 → 24 | 20 → 18 | 23 → 25 | 1 → 1 | 25 → 24 | 8 → 10 | 0 → 0 | 0 → 0 | 0 → 0 | 5 → 10 |
+    | `tpa_resample` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 21 → 22 | 21 → 22 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | 0 → 0 | 1 → 0 | 10 → 6 |
+    | `psr_elitist` | **10 → 25** | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 19** | **0 → 21** | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 25** | 0 → 0 | 0 → 0 | 1 → 4 | 0 → 5 |
+    | `one_plus_one_tpa` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 16 → 18 | 18 → 21 | 25 → 25 | 25 → 25 | 25 → 25 | 21 → 23 | 0 → 0 | 0 → 0 | 2 → 1 | 4 → 4 |
+    | `one_plus_one_sa` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 16 → 18 | 18 → 21 | 25 → 25 | 25 → 25 | 25 → 25 | 21 → 23 | 0 → 0 | 0 → 0 | 2 → 1 | 4 → 4 |
+    | `elitist_active` | 25 → 25 | 25 → 25 | 19 → 25 | 25 → 25 | 14 → 19 | 20 → 20 | 20 → 25 | 25 → 25 | **4 → 25** | **0 → 25** | 0 → 0 | 0 → 0 | 2 → 1 | 8 → 6 |
+    | `no_eigv_elitist_active` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 21 → 22 | 19 → 20 | 25 → 25 | 25 → 25 | **11 → 25** | **0 → 25** | 0 → 0 | 0 → 0 | 4 → 3 | 5 → 5 |
+    | `cholesky_elitist_active` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 23 → 17 | 20 → 22 | 25 → 25 | 25 → 25 | 24 → 25 | **0 → 25** | 0 → 0 | 0 → 0 | 4 → 3 | 5 → 6 |
+    | `separable_elitist_active` | 25 → 25 | 25 → 25 | **0 → 25** | **0 → 25** | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 1 → 0 | 7 → 6 |
+    | `natural_gradient_elitist_active` | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 25** | **0 → 22** | **0 → 11** | **0 → 25** | **0 → 25** | **0 → 25** | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 3 | 0 → 6 |
+    | `xnes_elitist` | 25 → 25 | 25 → 25 | **0 → 25** | 0 → 0 | **1 → 20** | 0 → 0 | **0 → 25** | 0 → 0 | **0 → 17** | 0 → 0 | 1 → 0 | 0 → 0 | 2 → 3 | 5 → 7 |
+    | `natural_gradient_xnes_elitist` | 25 → 25 | 25 → 25 | **3 → 24** | **0 → 24** | **3 → 22** | 1 → 0 | **2 → 25** | **0 → 24** | **0 → 12** | 0 → 0 | 0 → 0 | 0 → 0 | 1 → 3 | 11 → 6 |
+    | `matrix_xnes` | **0 → 25** | 25 → 25 | **0 → 9** | 0 → 0 | **0 → 15** | 0 → 0 | **0 → 7** | 0 → 0 | 0 → 3 | 0 → 2 | 0 → 0 | 0 → 0 | 0 → 3 | 2 → 7 |
+    | `cholesky_xnes` | 25 → 25 | 25 → 25 | 25 → 25 | **12 → 0** | 25 → 22 | 1 → 0 | 25 → 25 | **8 → 0** | **25 → 9** | 1 → 0 | 1 → 0 | 0 → 0 | 1 → 4 | 5 → 7 |
+    | `matrix_sa` | 25 → 25 | **0 → 25** | 25 → 25 | 0 → 0 | 24 → 18 | 0 → 1 | **0 → 25** | 0 → 0 | **0 → 15** | 0 → 0 | 0 → 0 | 0 → 0 | 1 → 1 | 0 → 3 |
+    | `cholesky_sa` | 25 → 25 | **0 → 25** | 25 → 25 | 0 → 0 | 22 → 23 | 0 → 2 | **0 → 25** | 0 → 0 | **0 → 24** | 0 → 0 | 0 → 0 | 0 → 0 | 1 → 0 | 7 → 3 |
+    | `restart_coverage` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 2 → 1 | 0 → 0 | 17 → 19 | 24 → 25 |
+    | `ipop_coverage` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 6 → 0 | 0 → 0 | 17 → 15 | 19 → 21 |
+    | `xnes_active` | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | **0 → 22** | 0 → 0 | 25 → 25 | 0 → 0 | **0 → 16** | 0 → 0 | 0 → 0 | 0 → 0 | 1 → 4 | 4 → 7 |
+    | `xnes_active_exponential` | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | **0 → 20** | 0 → 1 | 24 → 25 | 0 → 0 | **0 → 11** | 0 → 0 | 0 → 0 | 0 → 0 | 2 → 6 | 4 → 9 |
+    | `xnes_elitist_active` | 25 → 25 | 25 → 25 | **0 → 25** | 0 → 0 | **0 → 20** | 0 → 1 | **0 → 25** | 0 → 0 | **0 → 21** | 0 → 1 | 0 → 0 | 0 → 0 | 3 → 4 | 5 → 7 |
+    | `separable_xnes_active` | 25 → 25 | 25 → 25 | 25 → 25 | **25 → 0** | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 2 → 3 | 6 → 8 |
+    | `cholesky_xnes_active` | 25 → 25 | 25 → 25 | 25 → 25 | 0 → 0 | **11 → 21** | 0 → 0 | 25 → 25 | 0 → 0 | **1 → 19** | 0 → 0 | 0 → 0 | 0 → 0 | 1 → 5 | 5 → 7 |
+    | `matrix_xnes_active` | **0 → 25** | 25 → 25 | **0 → 23** | 0 → 0 | **0 → 18** | 0 → 0 | **0 → 24** | 0 → 0 | **0 → 14** | 0 → 1 | 0 → 0 | 0 → 0 | 0 → 4 | 4 → 7 |
+    | `sequential_pairwise_mu3` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 24 | 21 → 19 | 25 → 25 | 25 → 25 | 25 → 25 | 24 → 25 | 1 → 0 | 0 → 0 | 0 → 1 | 3 → 4 |
+    | `sequential_mirrored_1_2` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 20 → 24 | 20 → 18 | 25 → 25 | 25 → 25 | 17 → 14 | 14 → 18 | 0 → 0 | 0 → 0 | 2 → 1 | 3 → 0 |
+    | `sequential_sa` | 25 → 25 | **0 → 25** | **25 → 3** | 0 → 0 | **24 → 12** | 0 → 0 | 0 → 2 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 1 → 2 | 3 → 2 |
+    | `sr_elitist` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 18 → 22 | 23 → 23 | 25 → 25 | 25 → 25 | 25 → 25 | 9 → 11 | 0 → 0 | 0 → 0 | 2 → 0 | 6 → 6 |
+    | `sr_ipop` | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 25 → 25 | 23 → 24 | 25 → 25 | 25 → 25 | 24 → 24 | 24 → 23 | 0 → 0 | 0 → 0 | 2 → 4 | 5 → 7 |
+
+**Where 2.0 solves more.** The largest gains come from modules that diverged or stalled in 1.2.0:
+
+* TPA with elitism, `tpa_elitist`: 0 → 247 of 350 runs (ties of TPA's points, #78; a generation
+  that keeps every parent, #179).
+* PSR, `psr`, `pairwise_psr`, `psr_elitist`: 4–11 → 239–251 (the constants of Loshchilov 2014,
+  #83; its ties, #120; the values of pairwise selection, #75).
+* `mu_high_active` (λ = 10, µ = 7, `active`): 33 → 253; positive values among the negative
+  weights for µ > λ/2 (#73).
+* Elitism with the active update: `natural_gradient_elitist_active` 0 → 217, `elitist_active`
+  187 → 246, `matrix_elitist_active` 158 → 257 (the negative weights on the worst points of the
+  pool, #161); `matrix_elitist` 78 → 246 (the inverse of M, #74).
+* `pairwise_msr`: 56 → 253 (the losers of the pairs keep their values, #75).
+* The sampled step sizes (`sa`, `sample_sigma`, `lpxnes`, `ipop_sa`, `cholesky_sa`, `matrix_sa`,
+  ...): 56 to 94 runs more each (one step size per point, CMSA's learning rate, the mean shift
+  divided by the recombined step size, #71).
+* xNES: `natural_gradient_lpxnes` 1 → 145 and the XNES rules (#72); with elitism (#172), with
+  the active update (#175), and `MATRIX` with `XNES` (#160).
+
+**Where 2.0 solves fewer** (more than 5 runs fewer):
+
+* `cholesky_xnes`: 179 → 142 (BBOB f12 at d = 5: 25 → 9; f2 and f10 at d = 20: 12 and 8 → 0).
+  With a budget of 20,000·d, 2.0 solves 24, 25 and 25 of these runs, 1.2.0 still 25, 12 and 8:
+  the 2.0 runs are slower (a median of 147,000 to 156,000 evaluations at d = 20) but no longer
+  stall. Neither 1.2.0's XNES rate nor its cµ brings the runs within 3000·d back; the stalled
+  rank-one update with XNES (#160) is the likely cause, not isolated.
+* `separable_xnes_active`: 108 → 86 (f2 at d = 20: 25 → 0). Either 1.2.0's XNES rate (cs = 0.01,
+  #72) or 1.2.0's learning rates of `SEPARABLE` (#73) brings it back to 25 of 25; 2.0 follows
+  Krause et al. (2017) and pycma in both.
+* `natural_gradient_xnes` and `natural_gradient_mxnes`: 17 runs fewer each (f8 at d = 20:
+  22 → 9 with `XNES`); the learning rates of `NATURAL_GRADIENT` changed (#72), not isolated.
+* `msr`: 257 → 250 (f8 and f12 at d = 20: 25 → 20 and 25 → 22): MSR follows Ait ElHara et al. and
+  pycma (#83), faster on the sphere and the ellipsoids, less often successful on Rosenbrock and
+  the bent cigar within the budget.
+* `sequential_sa`: 78 → 71 (f2 at d = 5: 25 → 3): sequential selection stops after µ points
+  (#197), which leaves SA almost no signal (the [compatibility page](guide/compatibility.md)).
+* `bipop_mu0`, `ipop_coverage`, `mirrored_resample`, `natural_gradient`: 6 or 7 runs fewer of
+  350; none of their cells differs with p < 0.01.
+
+Two configurations that solve more in total lose one cell each: `elitist_sa_cmsa` (f2 at d = 20:
+16 → 0) and `lpxnes` (f2 at d = 5: 25 → 15).
+
+The default configuration and most configurations of one module solve the same runs within a few
+(CSA's learning rate, #138, and cµ, #205, change every CSA configuration a little).
+
+**What was checked, and what not.** The counts are from one machine and one set of seeds; on
+another platform the runs of 2.0 differ in the last bits ([reproducibility](guide/reproducibility.md)),
+and the counts can move by a few runs. Not compared: other functions, instances, dimensions and
+budgets; the options that 1.2.0 lacks. The evaluations are compared only where both versions solve
+every run: 2.0 ends every run with an evaluation of its center of mass (#111), so a run that uses
+the whole budget takes one evaluation more than in 1.2.0, and the evaluations of an unsolved cell
+say nothing. The causes of the losses are named where an experiment isolated them, as above.
+To repeat it:
+
+```bash
+# in a venv with modcma==1.2.0 and ioh, and in one with modcma 2.0 and ioh
+python -I tests/statistical_1x.py configs > configs.txt
+python -I tests/statistical_1x.py run --output v1.json          # 1.2.0, about 6 minutes on 10 cores
+python -I tests/statistical.py run --configs "$(cat configs.txt)" --output v2.json   # 2.0
+python -I tests/statistical_1x.py summary v1.json v2.json
+python -I tests/statistical_1x.py table v1.json v2.json
+```
 
 ## From the pure-Python version
 

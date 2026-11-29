@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0 (unreleased)
+## 2.0.0 (2026-11-29)
 
 modcma is now the C++ implementation only. Upgrading from 1.x: see the
 [migration guide](https://modularcmaes.readthedocs.io/en/latest/migration/).
@@ -151,6 +151,8 @@ modcma is now the C++ implementation only. Upgrading from 1.x: see the
   `NaturalGradientAdaptation.G` is read-only, computed from the new `gradient_samples`,
   `gradient_weights` and `gradient_shift` (internal).
 * `docs/performance.md`: benchmarks against pycma, `cmaes`, evosax and EvoTorch.
+* The results compared with 1.2.0 on BBOB, in the migration guide ("Results compared with 1.2.0"),
+  and `tests/statistical_1x.py`, which runs the grid of `tests/statistical.py` on 1.2.0.
 * `tools/count_variants.py` counts the distinct variants from the code, and the guide documents
   the counts (Modules, "How many variants"): 25,401,600 for the 14 modules of the framework paper
   with today's options (3,628,800 for the 13 algorithmic modules, without bound correction),
@@ -227,7 +229,7 @@ modcma is now the C++ implementation only. Upgrading from 1.x: see the
   expected_length_z)` is `Weights(settings, expected_length_z)`.
 * Much faster: an in-place population and allocation-free sampling, batched linear algebra, LAPACK
   and BLAS in high dimension, an exact low-rank update for `NATURAL_GRADIENT` (80× faster at
-  d = 1000) and an O(1) stagnation criterion. A generation is 20–47× faster than pycma up to d = 10.
+  d = 1000) and an O(1) stagnation criterion. A generation is 20–43× faster than pycma up to d = 10.
 * Results differ from 1.x in the last bits (batched linear algebra, LAPACK in high dimension), and
   where bugs were fixed (below); the differences are statistically indistinguishable on BBOB.
 * One path for every evaluation of the objective (#84): the optimizer runs the fixed steps of a
@@ -691,8 +693,8 @@ change results, compared on BBOB before and after (`tests/statistical.py`):
 * The compatibility page lists `ssa=XNES` with `weights=EQUAL` as a combination to avoid (#180):
   0 of 20 runs solve the ellipsoid at d = 5, 10 and 20, with or without `active`.
 * `mutation.SequentialSelection` (internal) accepted a `seq_cutoff_factor` below 1, NaN or inf. Below
-  1 a population could stop after µ or fewer individuals, and the updates read columns that the
-  generation had not evaluated (SA raised an error); NaN and inf have no cutoff. It now raises
+  1 a population could stop before µ individuals were evaluated, and the updates read columns that
+  the generation had not evaluated (SA raised an error); NaN and inf have no cutoff. It now raises
   `ValueError`, and so does `NoSequentialSelection`, which shares the constructor without using
   the factor (#191). The optimizer always uses 1.
 * Elitism appended a parent with f = +inf when the previous generation also held NaN values, or

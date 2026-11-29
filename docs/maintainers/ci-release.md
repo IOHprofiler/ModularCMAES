@@ -58,13 +58,15 @@ Python tests (`test_c_*.py`) against each wheel. A separate job builds the sdist
 GitHub release, the job `upload_pypi` uploads them with trusted publishing (OIDC, the environment
 `pypi`, `id-token: write`): no token is stored.
 
-Triggers: a pull request or a push to master that changes the build (`bindings/`, `include/`,
-`src/`, `CMakeLists.txt`, `pyproject.toml` or the workflow), a published release, and a run by hand.
-A pull request builds on Linux and Windows only (macOS runners queue for a long time; check macOS
-locally); master, a release and a run by hand build on all six platforms. A new push to a pull
-request cancels the run it supersedes. A pull request that changes only `modcma/` or `tests/` does
-not build the wheels. The pull request and push triggers were paused during the 2.0 development
-(#154) and enabled again for the release.
+Triggers: a pull request or a push to master that changes what the wheels contain or test
+(`bindings/`, `include/`, `src/`, `CMakeLists.txt`, `pyproject.toml`, `modcma/`,
+`tests/test_c_*.py`, `tools/` or the workflow), a published release, and a run by hand. `tools/` is
+there because `test_c_variant_count` reads `tools/count_variants.py` when it exists: a change of
+`tests/` and `tools/` alone (#130) once broke the wheel tests on every platform. A pull request
+builds on Linux and Windows only (macOS runners queue for a long time; check macOS locally);
+master, a release and a run by hand build on all six platforms. A new push to a pull request
+cancels the run it supersedes. The pull request and push triggers were paused during the 2.0
+development (#154) and enabled again for the release.
 
 ### The documentation site
 
@@ -138,6 +140,6 @@ board's fields are also readable with REST: `gh api orgs/IOHprofiler/projectsV2/
 ### The wheels fail
 
 The wheel tests run from a copy of `tests/` without the rest of the repository, so a test that
-needs a file outside `tests/` (`tools/`, `docs/`) must skip when the file is not there. A pull
-request that changes only `tests/` or `modcma/` does not run the workflow: run it by hand on the
-branch. Run it by hand on master before the release.
+needs a file outside `tests/` (`tools/`, `docs/`) must skip when the file is not there. The
+paths of the triggers leave out the other files of `tests/` (`golden.py`, `api_dump.py`, the
+fixtures): for a pull request that changes only those, run the workflow by hand on the branch.

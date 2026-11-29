@@ -9,17 +9,19 @@ efficient on ill-conditioned problems. `matrix_adaptation` chooses how C, or a f
 
 | option | learns | cost per generation | time at d = 1000 | choose it for |
 |---|---|---|---|---|
-| `COVARIANCE` | full C | O(d²λ) + an O(d³) eigendecomposition every few generations | 6.0 ms | the default: the most robust choice up to a few hundred dimensions |
-| `MATRIX` (MA-ES) | full M, C = M Mᵀ | O(d²λ) | 0.96 ms | high dimension, when the full covariance matters but CMA-ES is too slow |
-| `NATURAL_GRADIENT` (xNES) | full A | O(d²λ) (exact low-rank update) | 0.87 ms | as MA-ES; xNES itself with `ssa=XNES` and `weights=UTILITY` |
-| `CHOLESKY` | Cholesky factor | O(d²λ) | 2.2 ms | as MA-ES |
+| `COVARIANCE` | full C | O(d²λ) + an O(d³) eigendecomposition every few generations | 6.1 ms | the default: the most robust choice up to a few hundred dimensions |
+| `MATRIX` (MA-ES) | full M, C = M Mᵀ | O(d²λ) | 0.97 ms | high dimension, when the full covariance matters but CMA-ES is too slow |
+| `NATURAL_GRADIENT` (xNES) | full A | O(d²λ) (exact low-rank update) | 0.89 ms | as MA-ES; xNES itself with `ssa=XNES` and `weights=UTILITY` |
+| `CHOLESKY` | Cholesky factor | O(d²λ) | 2.3 ms | as MA-ES |
 | `COVARIANCE_NO_EIGV` | full C, Cholesky factor | O(d²λ) + O(d³) every few generations | 1.1 ms | step-size adaptations other than CSA (chosen automatically) |
 | `CMSA` | full C, self-adapted | O(d²λ) + an O(d³) Cholesky factorization every generation | 2.0 ms | with `ssa=SA` (CMSA-ES) |
 | `SEPARABLE` | the diagonal of C | O(dλ) | 0.29 ms | very high dimension, (nearly) separable problems |
-| `NONE` | nothing (C = I) | O(dλ) | 0.28 ms | isotropic problems, or as a baseline |
+| `NONE` | nothing (C = I) | O(dλ) | 0.29 ms | isotropic problems, or as a baseline |
 
 The times are the cost of the algorithm per generation on the Apple M5 laptop of the
-[benchmarks](../performance.md#modularcmaes-matrix-adaptations). The cheaper adaptations are
+[benchmarks](../performance.md#modularcmaes-matrix-adaptations), without the end of a run (the
+adaptations other than `COVARIANCE`, `SEPARABLE` and `NONE` compute the shape of the distribution
+for the record of the run once, about 66 ms at d = 1000). The cheaper adaptations are
 different algorithms, not faster versions of the default: they can need more evaluations, or fail,
 on problems where the full covariance update works. When evaluations are expensive, the cost of
 the algorithm hardly matters and `COVARIANCE` is the safe choice.

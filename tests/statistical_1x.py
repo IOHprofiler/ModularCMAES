@@ -18,8 +18,14 @@ Each build runs in its own venv, with the same Python, numpy and ioh (pip instal
     python -I tests/statistical_1x.py configs > configs.txt     # in the venv of modcma==1.2.0
     python -I tests/statistical_1x.py run --output v1.json
     python -I tests/statistical.py run --configs "$(cat configs.txt)" --output v2.json   # 2.0
-    python -I tests/statistical.py compare v1.json v2.json
+    python -I tests/statistical_1x.py summary v1.json v2.json   # the totals
     python -I tests/statistical_1x.py table v1.json v2.json     # solved runs per cell, Markdown
+
+`summary` and `table` compare the runs that reached the target per cell (Fisher's exact test), and
+the evaluations only on the cells that both builds solve in every run. The Mann-Whitney tests of
+`statistical.py compare` do not fit here: 2.0 ends every run with an evaluation of its center of
+mass (#111), so a run that uses the whole budget takes one evaluation more than in 1.2.0, and every
+cell that no run solves differs in its evaluations.
 
 `-I` keeps the checkout off sys.path, so statistical.py is loaded from its path next to this file.
 """
@@ -115,31 +121,83 @@ def run(output, processes, subset, dims):
     print(f"wrote {len(results)} runs to {output}")
 
 
-def table(old_path, new_path):
-    """A Markdown table: a row per configuration, a column per function and dimension, in each cell
-    the runs that reached the target, old -> new."""
+def load(old_path, new_path):
+    """The runs of both builds, and the cells they share."""
     with open(old_path) as f:
         old = json.load(f)["runs"]
     with open(new_path) as f:
         new = json.load(f)["runs"]
-    cells = [c for c in old if c in new]
-    names = [c for c in statistical.CONFIGS if any(cell.startswith(c + "/") for cell in cells)]
+    return old, new, [c for c in old if c in new]
+
+
+def solved(runs):
+    return sum(precision <= statistical.TARGET for _, _, precision in runs)
+
+
+def differs(a, n_a, b, n_b, alpha):
+    """Whether the solved counts of a cell differ: Fisher's exact test, two-sided, p < alpha."""
+    from scipy.stats import fisher_exact
+
+    return a != b and fisher_exact([[a, n_a - a], [b, n_b - b]]).pvalue < alpha
+
+
+def table(old_path, new_path, subset=(), alpha=0.01):
+    """A Markdown table: a row per configuration, a column per function and dimension, in each cell
+    the runs that reached the target, old -> new; in bold where Fisher's exact test gives
+    p < alpha."""
+    old, new, cells = load(old_path, new_path)
+    names = [c for c in statistical.CONFIGS if any(cell.startswith(c + "/") for cell in cells)
+             and (not subset or c in subset)]
     columns = [(f, d) for f in statistical.FUNCTIONS for d in statistical.DIMS
                if any(cell.endswith(f"/f{f}/d{d}") for cell in cells)]
-
-    def solved(runs):
-        return sum(precision <= statistical.TARGET for _, _, precision in runs)
-
-    n = {len(runs) for cell in cells for runs in (old[cell], new[cell])}
-    print(f"Runs that reached the target, of {'/'.join(map(str, sorted(n)))}: old → new\n")
     print("| configuration | " + " | ".join(f"f{f} d{d}" for f, d in columns) + " |")
     print("|---|" + "---|" * len(columns))
     for name in names:
         row = []
         for f, d in columns:
             cell = f"{name}/f{f}/d{d}"
-            row.append(f"{solved(old[cell])} → {solved(new[cell])}" if cell in cells else "")
-        print(f"| {name} | " + " | ".join(row) + " |")
+            if cell not in cells:
+                row.append("")
+                continue
+            a, b = solved(old[cell]), solved(new[cell])
+            text = f"{a} → {b}"
+            row.append(f"**{text}**" if differs(a, len(old[cell]), b, len(new[cell]), alpha)
+                       else text)
+        print(f"| `{name}` | " + " | ".join(row) + " |")
+
+
+def summary(old_path, new_path, alpha=0.01):
+    """The totals behind the table, and the evaluations on the cells that both builds solve in
+    every run (the median of each cell, new / old)."""
+    old, new, cells = load(old_path, new_path)
+    n_runs = sum(len(old[c]) for c in cells)
+    print(f"{len(cells)} cells, {n_runs} runs per build; reached the target: "
+          f"{sum(solved(old[c]) for c in cells)} old, {sum(solved(new[c]) for c in cells)} new")
+    better = sum(differs(solved(old[c]), len(old[c]), solved(new[c]), len(new[c]), alpha)
+                 and solved(new[c]) > solved(old[c]) for c in cells)
+    worse = sum(differs(solved(old[c]), len(old[c]), solved(new[c]), len(new[c]), alpha)
+                and solved(new[c]) < solved(old[c]) for c in cells)
+    print(f"cells with Fisher's exact p < {alpha}: {better} more solved, {worse} fewer")
+    per_config = {}
+    for c in cells:
+        name = c.split("/")[0]
+        o, n = per_config.get(name, (0, 0))
+        per_config[name] = (o + solved(old[c]), n + solved(new[c]))
+    changes = sorted((n - o, name, o, n) for name, (o, n) in per_config.items())
+    print(f"configurations: {sum(d > 5 for d, *_ in changes)} solve more than 5 runs more, "
+          f"{sum(d < -5 for d, *_ in changes)} more than 5 fewer, of {len(changes)}")
+    for d, name, o, n in changes:
+        if abs(d) > 5:
+            print(f"  {name:34s} {o:4d} → {n:4d} ({d:+d})")
+    ratios = [np.median([e for _, e, _ in new[c]]) / np.median([e for _, e, _ in old[c]])
+              for c in cells
+              if solved(old[c]) == len(old[c]) and solved(new[c]) == len(new[c])]
+    if ratios:
+        geometric = np.exp(np.mean(np.log(ratios)))
+        print(f"cells solved in every run by both: {len(ratios)}; median evaluations new / old: "
+              f"median {np.median(ratios):.3f}, geometric mean {geometric:.3f}"
+              f"; within 10 %: {sum(0.9 <= r <= 1.1 for r in ratios)}, fewer: "
+              f"{sum(r < 0.9 for r in ratios)}, more: {sum(r > 1.1 for r in ratios)}")
 
 
 def main():
@@ -151,17 +209,23 @@ def main():
     r.add_argument("--processes", type=int, default=multiprocessing.cpu_count())
     r.add_argument("--configs", default="", help="comma-separated subset of the configurations")
     r.add_argument("--dims", default=",".join(map(str, statistical.DIMS)))
-    t = sub.add_parser("table")
-    t.add_argument("old")
-    t.add_argument("new")
+    for name in ("table", "summary"):
+        t = sub.add_parser(name)
+        t.add_argument("old")
+        t.add_argument("new")
+        t.add_argument("--alpha", type=float, default=0.01, help="of Fisher's exact test per cell")
+        if name == "table":
+            t.add_argument("--configs", default="", help="comma-separated subset of the rows")
     args = parser.parse_args()
     if args.command == "configs":
         print(",".join(configs()))
     elif args.command == "run":
         run(args.output, args.processes, [c for c in args.configs.split(",") if c],
             tuple(int(d) for d in args.dims.split(",")))
+    elif args.command == "table":
+        table(args.old, args.new, [c for c in args.configs.split(",") if c], args.alpha)
     else:
-        table(args.old, args.new)
+        summary(args.old, args.new, args.alpha)
 
 
 if __name__ == "__main__":

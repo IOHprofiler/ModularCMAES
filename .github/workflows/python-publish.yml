@@ -2,11 +2,11 @@ name: Wheels
 
 # Builds the wheels (configuration: [tool.cibuildwheel] in pyproject.toml) and the sdist; a
 # published release uploads them to PyPI.
-# Pull requests and pushes to master that touch the build (the paths below) build them without
-# uploading: pull requests without macOS (its runners queue for a long time; macOS is checked
-# locally), master and a release on all six platforms. The paths leave out modcma/ and tests/: a
-# pull request that changes only those does not build the wheels. Run by hand:
-#   gh workflow run python-publish.yml --ref <branch>
+# Pull requests and pushes to master that touch what the wheels contain or test (the paths below:
+# the build, the package, the wheel tests tests/test_c_*.py, and tools/, which a wheel test reads
+# when it is there) build them without uploading: pull requests without macOS (its runners queue
+# for a long time; macOS is checked locally), master and a release on all six platforms. Run by
+# hand: gh workflow run python-publish.yml --ref <branch>
 # (The pull request and push triggers were paused during the 2.0 development, #154, and enabled
 # again for the release, #93.)
 on:
@@ -17,6 +17,9 @@ on:
       - "src/**"
       - "CMakeLists.txt"
       - "pyproject.toml"
+      - "modcma/**"
+      - "tests/test_c_*.py"
+      - "tools/**"
       - ".github/workflows/python-publish.yml"
   push:
     branches: [master]
@@ -26,6 +29,9 @@ on:
       - "src/**"
       - "CMakeLists.txt"
       - "pyproject.toml"
+      - "modcma/**"
+      - "tests/test_c_*.py"
+      - "tools/**"
       - ".github/workflows/python-publish.yml"
   release:
     types: [published]

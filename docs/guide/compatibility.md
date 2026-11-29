@@ -171,8 +171,8 @@ algorithms.
   `EXPONENTIAL` weights, but not with `UTILITY`.
   * **Why.** xNES SA keeps σ too small (Krause, Glasmachers & Igel 2017, Sec. 6), and h_σ was 0 in
     89–99 % of the generations at d ≥ 10. The samples then see a nearly linear function, and the
-    ranking says nothing about the curvature. The negative weights (Σ|w⁻| = 1 + c1/cµ, 1.76 at
-    d = 10, against 1 for the positive ones) took back most of the growth of C towards the optimum.
+    ranking says nothing about the curvature. The negative weights (Σ|w⁻| = 1 + c1/cµ, 1.65 at
+    d = 10 since #205, 1.76 before, against 1 for the positive ones) took back most of the growth of C towards the optimum.
   * **Before #175**, on the ellipsoid (x0 uniform in [−3, 3]^d, σ₀ = 2, 10⁴·d evaluations, no
     restarts, 20 runs at d = 5, 10 and 20):
     * `COVARIANCE` + `XNES` + `active` solved 20, 1 and 0 runs, now 20, 20 and 20;

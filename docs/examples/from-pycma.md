@@ -13,8 +13,8 @@ Differences to keep in mind:
 
 * **Defaults.** pycma (`CMA_active=True`) and `cmaes` use the active covariance update by default;
   modcma does not, since its default is the baseline of the framework paper. To compare modcma with
-  pycma or `cmaes`, set `active=True`; the learning rates that still differ (pycma's cs and cµ) are
-  in the [deep dive](../deep-dives/matrix-adaptations.md#covariance-cma-es). pycma's default
+  pycma or `cmaes`, set `active=True`; the learning rates that still differ (pycma's cs, and its c1
+  for small λ) are in the [deep dive](../deep-dives/matrix-adaptations.md#covariance-cma-es). pycma's default
   bounds are none; modcma's default box is [−5, 5]^d. It matters only with a `bound_correction`
   other than `NONE`, without `x0` (the run starts at the center of the box), for
   `center_placement` other than `X0`, and for `repelling_type=COVERAGE`, whose radius depends on
