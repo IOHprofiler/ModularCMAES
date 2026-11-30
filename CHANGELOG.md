@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0 (2026-11-29)
+## 2.0.0 (2026-11-30)
 
 modcma is now the C++ implementation only. Upgrading from 1.x: see the
 [migration guide](https://modularcmaes.readthedocs.io/en/latest/migration/).
